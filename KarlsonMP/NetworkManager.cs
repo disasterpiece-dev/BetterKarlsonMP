@@ -736,6 +736,13 @@ namespace KarlsonMP
                     case "Vote":
                         VoteHud.Set(value);
                         break;
+                    case "VoteTypes":
+                    case "MapList":
+                    case "ModeList":
+                    case "CurMap":
+                    case "CurMode":
+                        VoteMenu.SetRule(key, value);
+                        break;
                     case "TagMode":
                         TagMode.Enabled = value == "1";
                         if (!TagMode.Enabled) TagMode.SetFrozen(0f);

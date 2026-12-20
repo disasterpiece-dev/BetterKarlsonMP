@@ -140,16 +140,18 @@ namespace KarlsonMP
                     chatOpened = false;
                 else if (Inventory.MenuOpen)
                     Inventory.CloseMenu();
+                else if (VoteMenu.Open)
+                    VoteMenu.Close();
                 else
                     ForcePause(!paused);
             }
-            if (!paused && !Inventory.MenuOpen)
+            if (!paused && !AnyMenuOpen)
             {
                 if (Input.GetKeyDown(KeyCode.Y) || Input.GetKeyDown(KeyCode.Return))
                     chatOpened = true;
             }
 
-            if (paused || Inventory.MenuOpen)
+            if (paused || AnyMenuOpen)
             {
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
@@ -238,7 +240,9 @@ namespace KarlsonMP
 
         private static bool chatOpened = false;
         // true while typing in chat/console, paused or in the inventory menu, so hotkeys (weapon switch etc.) don't fire
-        public static bool InputBlocked => paused || chatOpened || Inventory.MenuOpen || (console != null && console.show);
+        public static bool InputBlocked => paused || chatOpened || AnyMenuOpen || (console != null && console.show);
+        /// <summary>A full screen menu that needs the mouse (inventory, vote menu).</summary>
+        public static bool AnyMenuOpen => Inventory.MenuOpen || VoteMenu.Open;
         private static string chatContent = "";
         private static string chat = "Press <b>Y</b> or <b>Enter</b> to chat.";
         static string chat_stripped = "Press <b>Y</b> or <b>Enter</b> to chat.";
@@ -689,7 +693,10 @@ namespace KarlsonMP
             if (pauseState > 3 && KmpUI.Button(new Rect(x, y, bw, bh), "SETTINGS")) settings.show = !settings.show;
             y += bh + gap;
             if (pauseState > 4 && KmpUI.Button(new Rect(x, y, bw, bh), "CONSOLE")) console.show = !console.show;
-            y += bh + gap + U(16);
+            y += bh + gap;
+            if (pauseState > 4 && VoteMenu.Available && KmpUI.Button(new Rect(x, y, bw, bh), "VOTE MAP / MODE")) VoteMenu.Toggle();
+            if (VoteMenu.Available) y += bh + gap;
+            y += U(16);
             if (pauseState > 2 && KmpUI.Button(new Rect(x, y, bw, bh), "DISCONNECT")) DisconnectToBrowser();
             y += bh + gap;
             if (pauseState > 0 && KmpUI.Button(new Rect(x, y, bw, bh), "EXIT GAME")) Application.Quit();
@@ -729,6 +736,7 @@ namespace KarlsonMP
             nametagDistance = 50f;
             TagMode.Reset();
             VoteHud.Reset();
+            VoteMenu.Reset();
             FileHandler.Reset();
         }
 

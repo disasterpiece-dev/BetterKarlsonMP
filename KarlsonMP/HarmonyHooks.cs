@@ -255,7 +255,7 @@ namespace KarlsonMP
         // check for suicide even if player is in pause menu
         public static bool Prefix(PlayerMovement __instance)
         {
-            if (Inventory.MenuOpen && !PlaytimeLogic.paused)
+            if (PlaytimeLogic.AnyMenuOpen && !PlaytimeLogic.paused)
             {
                 // inventory open: no looking around / shooting, and stop walking with the last pressed keys
                 StopMovementInput(__instance);

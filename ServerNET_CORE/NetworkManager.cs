@@ -95,7 +95,7 @@ namespace ServerKMP
                 registeredOnGamemode.Remove(e.Client.Id);
                 GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.OnPlayerDisconnect(e.Client.Id));
             }
-            VoteKick.OnLeave(e.Client.Id);
+            Votes.OnLeave(e.Client.Id);
             Loadouts.Forget(e.Client.Id);
         }
 
@@ -193,7 +193,7 @@ namespace ServerKMP
                     NetManager.KickClient(from, "You are banned from this server: " + nameBan.reason);
                     return;
                 }
-                var voteBlock = VoteKick.RejoinBlock(username, Moderation.GetIp(from));
+                var voteBlock = Votes.RejoinBlock(username, Moderation.GetIp(from));
                 if (voteBlock != null)
                 {
                     Console.WriteLine($"Rejected ({from}) {username}: vote kicked recently.");
@@ -206,7 +206,8 @@ namespace ServerKMP
                 NetworkManager.usernameDatabase[from] = username;
                 NetworkManager.broadcastPosition[from] = false;
                 new MessageServerToClient.MessageSync(TickManager.CurrentTick).Send(from);
-                Moderation.MovementRules().Send(from); // slide / jump rules
+                Moderation.MovementRules().Send(from); // slide / jump / inventory rules
+                Votes.InfoRules().Send(from); // vote menu: maps, gamemodes, which votes are on
                 TickManager.netObjects.Add(from, new KPlayer());
                 GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.ProcessMessage(new MessageClientToServer.MessageHandshake(from, username)));
             }
@@ -322,7 +323,7 @@ namespace ServerKMP
                 new MessageServerToClient.MessageChatMessage($"<color=red>You are timed out from chat for {Moderation.FormatTime(timeoutLeft)}.</color>").Send(from);
                 return;
             }
-            if (VoteKick.HandleChat(from, chat.message)) return; // !votekick / !yes / !no work in every gamemode
+            if (Votes.HandleChat(from, chat.message)) return; // !votekick / !votemap / !votemode / !yes / !no work in every gamemode
             GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.ProcessMessage(chat));
         }
         [MessageHandler(Packet_C2S.tag)]

@@ -30,14 +30,12 @@ namespace ServerKMP
                 foreach (var x in MapManager.defaultMaps)
                     Console.WriteLine(x.name);
                 Console.WriteLine("Custom maps:");
-                foreach (var x in Directory.GetFiles(Path.Combine(Directory.GetCurrentDirectory(), "Maps")))
-                    if (x.EndsWith(".kme_raw") && File.Exists(x.Replace(".kme_raw", ".kme_data")) ||
-                        x.EndsWith(".kme") && File.Exists(x.Replace(".kme", ".kme_data")))
-                        Console.WriteLine(Path.GetFileNameWithoutExtension(x));
+                foreach (var x in MapManager.CustomMapNames())
+                    Console.WriteLine(x);
             });
             commands.Add("gamemode", (args) =>
             {
-                if (args.Length != 2) Console.WriteLine("gamemode [mode] - change gamemode to [mode]");
+                if (args.Length != 2) Console.WriteLine("gamemode [mode] - change gamemode to [mode]. Installed: " + string.Join(", ", Votes.AvailableModes()));
                 else GamemodeManager.LoadGamemode(args[1]);
             });
 
@@ -61,18 +59,19 @@ namespace ServerKMP
             });
             commands.Add("admins", (_) => Console.WriteLine(Admins.List()));
 
-            // vote kick (players start votes with !votekick in chat)
-            commands.Add("votekicks", (args) =>
+            // player votes (!votekick / !votemap / !votemode in chat)
+            commands.Add("votes", (args) => Console.WriteLine(Votes.Command(args)));
+            commands.Add("votekicks", (args) => // old name, same as 'votes kick on|off'
             {
                 bool? on = args.Length == 2 ? Moderation.ParseOnOff(args[1]) : null;
-                if (on != null) Console.WriteLine(VoteKick.SetEnabled(on.Value));
-                else Console.WriteLine(VoteKick.Status() + "\nvotekicks on|off - let players vote kick (!votekick <player>)");
+                if (on != null) Console.WriteLine(Votes.SetEnabled(Votes.Kind.Kick, on.Value));
+                else Console.WriteLine(Votes.Status() + "\nvotekicks on|off - let players vote kick (!votekick <player>)");
             });
-            commands.Add("votecancel", (_) => Console.WriteLine(VoteKick.Cancel()));
+            commands.Add("votecancel", (_) => Console.WriteLine(Votes.Cancel()));
             commands.Add("voteunblock", (args) =>
             {
                 if (args.Length != 2) Console.WriteLine("voteunblock <name|ip> - let a vote kicked player back in before the 5 minutes are up");
-                else Console.WriteLine(VoteKick.Unblock(args[1]));
+                else Console.WriteLine(Votes.Unblock(args[1]));
             });
 
             commands.Add("cmds", (_) =>

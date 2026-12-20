@@ -12,7 +12,7 @@ namespace ServerKMP
         public static void LoadConfig()
         {
             if (!File.Exists("config"))
-                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true\n\n#players can vote kick each other with !votekick <player> (true/false), live with the 'votekicks' command\nvotekick=true");
+                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true\n\n#players can open the U menu to change their hotbar (true/false), live with the 'inventory' command\nallow_inventory=true\n\n#player votes (true/false), live with 'votes <kick|map|mode|all> <on|off>'\n#!votekick <player>, !votemap <map>, !votemode <gamemode> (modded clients also get a menu on M)\nvotekick=true\nvotemap=true\nvotemode=true");
             string[] lines = File.ReadAllLines("config");
             foreach (var line in lines)
             {
@@ -45,7 +45,13 @@ namespace ServerKMP
                         ALLOW_INVENTORY = ParseBool(split[1]);
                         break;
                     case "votekick":
-                        VoteKick.Enabled = ParseBool(split[1]);
+                        Votes.KickEnabled = ParseBool(split[1]);
+                        break;
+                    case "votemap":
+                        Votes.MapEnabled = ParseBool(split[1]);
+                        break;
+                    case "votemode":
+                        Votes.ModeEnabled = ParseBool(split[1]);
                         break;
                     default:
                         Console.WriteLine($"[ERROR] Found unknown key in config '{split[0]}'");
@@ -58,7 +64,7 @@ namespace ServerKMP
         public static int TPS { get; private set; } = 50; // match TPS with Unity's Time.fixedDeltaTime
         public static int MSPT => 1000 / TPS;
         public static ushort PORT { get; private set; } = 11337;
-        public static string GAMEMODE { get; private set; } = "FFA";
+        public static string GAMEMODE { get; set; } = "FFA";
         public static ushort MAX_PLAYERS { get; private set; } = 16;
         public static string MOTD = "<MOTD>";
         public static bool ALLOW_SLIDE = true;

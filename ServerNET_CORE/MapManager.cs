@@ -28,6 +28,22 @@ namespace ServerKMP
 
         public static Map? currentMap = null;
 
+        /// <summary>Custom maps in the Maps folder (a .kme or .kme_raw with its .kme_data).</summary>
+        public static List<string> CustomMapNames()
+        {
+            var dir = Path.Combine(Directory.GetCurrentDirectory(), "Maps");
+            var list = new List<string>();
+            if (!Directory.Exists(dir)) return list;
+            foreach (var x in Directory.GetFiles(dir))
+                if (x.EndsWith(".kme_raw") && File.Exists(x.Replace(".kme_raw", ".kme_data")) ||
+                    x.EndsWith(".kme") && File.Exists(x.Replace(".kme", ".kme_data")))
+                    list.Add(Path.GetFileNameWithoutExtension(x));
+            return list.Distinct().OrderBy(n => n).ToList();
+        }
+
+        /// <summary>Every map that can be loaded: the original levels, then custom maps.</summary>
+        public static List<string> AllMapNames() => defaultMaps.Select(m => m.name).Concat(CustomMapNames()).ToList();
+
         /// <summary>
         /// Spawn position marker meaning "let the client choose a spawn point in the level".
         /// Send it in MessageRespawn like any other position.
@@ -95,6 +111,7 @@ namespace ServerKMP
                 }
             }
             GamemodeManager.SafeCall(GamemodeManager.currentGamemode!.OnMapChange);
+            Votes.BroadcastInfo();
         }
 
         public class Map

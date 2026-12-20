@@ -68,7 +68,7 @@ namespace ServerKMP
                     }
                     Update();
                     GamemodeManager.SafeCall(GamemodeManager.currentGamemode!.ServerTick);
-                    try { VoteKick.Tick(); } catch (Exception e) { Console.WriteLine("[ERROR] votekick: " + e); }
+                    try { Votes.Tick(); } catch (Exception e) { Console.WriteLine("[ERROR] votes: " + e); }
 
                     // run scheduled tasks
                     foreach (var x in KMP_TaskScheduler.scheduledTasks)
