@@ -1,5 +1,7 @@
 # KarlsonMP (modded)
 
+**[Download the latest release](https://github.com/disasterpiece-dev/BetterKarlsonMP/releases/latest)** (player installer and ready-made servers)
+
 A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/KarlsonMP) by devilExE (models by nonagon), the multiplayer mod for Dani's **Karlson** (itch.io version). It runs through the [Loadson](https://github.com/karlsonmodding/Loadson) mod loader.
 
 ### About this fork
@@ -41,7 +43,7 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 You need:
 - **Karlson** from [itch.io](https://danidev.itch.io/karlson), the **Windows** build. Loadson hooks in through a Windows DLL (UnityDoorstop's `winhttp.dll`), so on Linux you run the Windows build through Wine, Proton, Lutris or Bottles.
 - **Loadson**, the mod loader: get it from the [Loadson GitHub page](https://github.com/karlsonmodding/Loadson) and follow its install instructions. Start Karlson through it once.
-- **The installer package** `KarlsonMP-modded.zip` (from whoever built it, or make it yourself: [3.3](#33-making-the-installer-package)). You **don't** need to install the official KarlsonMP first, the installer downloads what it needs.
+- **The installer package** `KarlsonMP-modded.zip`: download it from the [latest release](https://github.com/disasterpiece-dev/BetterKarlsonMP/releases/latest) (or build it yourself: [3.3](#33-making-the-installer-package)). You **don't** need to install the official KarlsonMP first, the installer downloads what it needs.
 
 ### Step 1: run the installer
 Close Karlson, unzip `KarlsonMP-modded.zip`, then:
@@ -128,7 +130,7 @@ server/
 ├── bans.txt                (created when someone gets banned)
 └── Maps/                   (created on first start, custom .kme maps go here)
 ```
-See [3.2](#32-building-the-server) for how to build these files.
+Download a ready-made server from the [latest release](https://github.com/disasterpiece-dev/BetterKarlsonMP/releases/latest): `BetterKarlsonMP-server-win-x64.zip` (Windows) or `BetterKarlsonMP-server-linux-x64.tar.gz` (Linux x64). Unpack it into a folder and that's the layout above, no .NET needed. For other platforms (like ARM), build it yourself: [3.2](#32-building-the-server).
 
 ### Start it
 **Windows:** double-click `ServerNET_CORE.exe`, or run it from a terminal:
