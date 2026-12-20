@@ -62,6 +62,14 @@ namespace FFA
             GamemodeEntry.UpdateScoreboard();
         }
 
+        public override void OnAdminChanged(ushort id, bool admin)
+        {
+            if (!players.ContainsKey(id)) return;
+            if (admin) players[id].EnableAdmin();
+            else players[id].DisableAdmin();
+            UpdateScoreboard();
+        }
+
         public override void OnMapChange()
         {
             if (MapManager.currentMap!.isDefault) // default map, just send scene name

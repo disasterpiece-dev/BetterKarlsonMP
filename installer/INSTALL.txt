@@ -1,0 +1,20 @@
+KarlsonMP (modded) - install
+============================
+
+You need Karlson (itch.io) and Loadson. Start Karlson through Loadson once before installing.
+You do NOT need to install the official KarlsonMP first, the installer downloads what it needs.
+Close Karlson before installing.
+
+WINDOWS
+  Install:    double click install.bat
+  Uninstall:  double click uninstall.bat (puts the official KarlsonMP back)
+  If Windows SmartScreen complains, click "More info" -> "Run anyway".
+
+LINUX (Karlson + Loadson running through Wine / Proton / Lutris / Bottles)
+  Install:    bash install.sh
+  Uninstall:  bash install.sh --uninstall
+  It finds the Loadson folder in your Wine prefixes by itself. If it can't, or you have several:
+              bash install.sh --dir "/path/to/drive_c/users/<you>/AppData/Roaming/Loadson"
+
+Then start Karlson through Loadson and click "Open KarlsonMP".
+The installer needs internet (it downloads the official KarlsonMP libraries from GitHub and checks their hashes).

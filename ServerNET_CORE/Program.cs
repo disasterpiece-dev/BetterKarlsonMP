@@ -17,6 +17,11 @@ namespace ServerKMP
         public static bool IsServerRunning => serverRunning;
         public static void ExitServer() => serverRunning = false;
 
+        // console commands are read on the main (input) thread, but networking/gamemode state
+        // lives on MainThread, so commands get queued and executed there between ticks
+        private static readonly System.Collections.Concurrent.ConcurrentQueue<Action> mainThreadQueue = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+        public static void RunOnMainThread(Action action) => mainThreadQueue.Enqueue(action);
+
         static void Main(string[] _)
         {
             Config.LoadConfig();
@@ -25,12 +30,15 @@ namespace ServerKMP
 
             CommandManager.Init();
             MapManager.Init();
+            Moderation.Init();
             while (serverRunning)
             {
-                string command = Console.ReadLine()!;
-                string[] args = command.Split(' ');
+                string? command = Console.ReadLine();
+                if (command == null) { Thread.Sleep(100); continue; } // stdin closed (e.g. running as a service)
+                string[] args = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (args.Length == 0) continue;
                 string label = args[0];
-                CommandManager.Execute(label, args);
+                RunOnMainThread(() => CommandManager.Execute(label, args));
             }
         }
 
@@ -52,6 +60,11 @@ namespace ServerKMP
             {
                 while (_nextLoop < DateTime.Now)
                 {
+                    while (mainThreadQueue.TryDequeue(out var queued))
+                    {
+                        try { queued(); }
+                        catch (Exception e) { Console.WriteLine("[ERROR] " + e); }
+                    }
                     Update();
                     GamemodeManager.SafeCall(GamemodeManager.currentGamemode!.ServerTick);
 

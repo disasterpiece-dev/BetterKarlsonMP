@@ -84,8 +84,11 @@ namespace Race
 
         public void EnableAdmin()
         {
+            if (admin) return;
             admin = true;
-            username = "<color=#ee4444>(A)</color> <color=#ff9494>" + username + "</color>";
+            Admins.Add(id);
+            string plain = NetworkManager.usernameDatabase.TryGetValue(id, out var n) ? n : username;
+            username = "<color=#ee4444>(A)</color> <color=#ff9494>" + plain + "</color>";
             new MessageServerToClient.MessageChatMessage($"<color=#c56cf5><b>»</b> {username} is now an admin</color>").SendToAll();
         }
 
@@ -94,6 +97,12 @@ namespace Race
             if (pb == 0)
                 return " <color=yellow>[No PB set]</color>";
             return $" <color=yellow>[{MessageHandlers.FormatTime(pb)}]</color>";
+        }
+
+        public void DisableAdmin()
+        {
+            admin = false;
+            username = NetworkManager.usernameDatabase.TryGetValue(id, out var n) ? n : username;
         }
 
         public void Destroy()

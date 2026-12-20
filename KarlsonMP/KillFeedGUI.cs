@@ -41,8 +41,8 @@ namespace KarlsonMP
                 if (item.state < 25) SetGUIOpacity(item.state / 25f);
                 else if (item.state > 125) SetGUIOpacity((150 - item.state) / 25f);
                 else SetGUIOpacity(1f);
-                GUI.Box(new Rect(Screen.width - 205, 5 + offY, 200, 40), "");
-                GUI.Label(new Rect(Screen.width - 205, 5 + offY, 200, 40), item.text, center);
+                GUI.Box(new Rect(Screen.width - 285, 5 + offY, 280, 40), "");
+                GUI.Label(new Rect(Screen.width - 285, 5 + offY, 280, 40), item.text, center);
                 offY += 45;
             }
             offY = 0;

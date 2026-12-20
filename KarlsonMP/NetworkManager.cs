@@ -87,6 +87,12 @@ namespace KarlsonMP
         public const ushort sync = 27; // sync current tick to client
         public const ushort animationData = 28; // send animation data to clients (doesn't need to be interpolated)
         public const ushort gamerules = 29; // set of constants that may be expanded later
+        public const ushort explosion = 30; // someone else's boomer went off (visual only)
+        public const ushort heldWeapon = 31; // which gun another player is holding
+        public const ushort grapple = 32; // another player's grapple rope attached / let go
+        public const ushort rocket = 33; // another player fired a boomer rocket (start + velocity, we fly it ourselves)
+        public const ushort freeze = 34; // stop moving for N seconds (Tag intermission), 0 = unfreeze
+        public const ushort nametagColor = 35; // color of someone's nametag ("" = default)
     }
     public static class Packet_C2S
     {
@@ -99,6 +105,11 @@ namespace KarlsonMP
         public const ushort pickup = 7; // announce prop pickup
         public const ushort password = 8; // for sending a password to the server
         public const ushort file_data = 9; // request file part for download
+        public const ushort explosion = 10; // our boomer exploded (server relays it for the visual)
+        public const ushort heldWeapon = 11; // we switched guns (server relays it so others see it in our hand)
+        public const ushort grapple = 12; // our grapple rope attached / let go
+        public const ushort rocket = 13; // we fired a boomer rocket
+        public const ushort tag = 14; // we clicked a player within range (Tag gamemode)
     }
 
     public class ClientSend
@@ -139,12 +150,56 @@ namespace KarlsonMP
             NetworkManager.client.Send(message);
         }
 
+        public static void Rocket(Vector3 position, Vector3 euler, Vector3 velocity, bool useGravity, float drag)
+        {
+            if (NetworkManager.client == null || !NetworkManager.client.IsConnected) return;
+            Message message = Message.Create(MessageSendMode.Reliable, Packet_C2S.rocket);
+            message.Add(position).Add(euler).Add(velocity).Add(useGravity).Add(drag);
+            NetworkManager.client.Send(message);
+        }
+
+        public static void Grapple(bool active, Vector3 point)
+        {
+            if (NetworkManager.client == null || !NetworkManager.client.IsConnected) return;
+            Message message = Message.Create(MessageSendMode.Reliable, Packet_C2S.grapple);
+            message.Add(active).Add(point);
+            NetworkManager.client.Send(message);
+        }
+
+        public static void HeldWeapon(string model, Vector3 localScale, Vector3 meshRotation, Vector3 handOffset, float handScale)
+        {
+            if (NetworkManager.client == null || !NetworkManager.client.IsConnected) return;
+            Message message = Message.Create(MessageSendMode.Reliable, Packet_C2S.heldWeapon);
+            message.Add(model).Add(localScale).Add(meshRotation).Add(handOffset).Add(handScale);
+            NetworkManager.client.Send(message);
+        }
+
+        public static void Explosion(Vector3 position, float radius)
+        {
+            if (NetworkManager.client == null || !NetworkManager.client.IsConnected) return;
+            Message message = Message.Create(MessageSendMode.Reliable, Packet_C2S.explosion);
+            message.Add(position).Add(radius);
+            NetworkManager.client.Send(message);
+        }
+
+        public static void Tag(ushort victim)
+        {
+            if (NetworkManager.client == null || !NetworkManager.client.IsConnected) return;
+            Message message = Message.Create(MessageSendMode.Reliable, Packet_C2S.tag);
+            message.Add(victim);
+            NetworkManager.client.Send(message);
+        }
+
         public static void Damage(ushort victim, int damage)
+            => DamageWithWeapon(victim, damage, "");
+
+        public static void DamageWithWeapon(ushort victim, int damage, string weapon)
         {
             Message message = Message.Create(MessageSendMode.Reliable, Packet_C2S.damage);
             message
                 .Add(victim)
-                .Add(damage);
+                .Add(damage)
+                .Add(weapon ?? "");
             NetworkManager.client.Send(message);
         }
 
@@ -189,6 +244,8 @@ namespace KarlsonMP
                 return; // we shouldn't handle this packet
             string motd = message.GetString();
             KillFeedGUI.AddText("Connected to\n" + motd);
+            MovementRules.Reset(); // older servers don't send movement rules, so don't keep the last server's
+
             ClientSend.Handshake(NetworkManager.username);
         }
 
@@ -218,6 +275,8 @@ namespace KarlsonMP
                 if (_p == null) return; // player doesn't exist
                 _p.Destroy();
                 PlaytimeLogic.players.Remove(_p);
+                Player.pendingHeld.Remove(id);
+                Player.pendingGrapple.Remove(id);
                 return;
             }
             string username = message.GetString();
@@ -354,6 +413,12 @@ namespace KarlsonMP
             // reset guns ammo, because we got respawned
             Inventory.ReloadAll();
             Vector3 position = message.GetVector3();
+            if (position.y > -99997.5f && position.y < -99996.5f) // the level's own start point (where the vanilla game spawns you)
+                position = LevelSpawns.Start();
+            else if (position.y > -99998.5f && position.y < -99997.5f) // shared random point: same list on every client (seed), we take point [index]
+                position = LevelSpawns.PickShared(Mathf.RoundToInt(position.x), Mathf.RoundToInt(position.z));
+            else if (position.y < -90000f) // server's AutoSpawn marker: pick a spot in the original level ourselves
+                position = LevelSpawns.Pick();
             PlayerMovement.Instance.transform.position = position;
             PlayerMovement.Instance.rb.velocity = Vector3.zero;
             PlayerMovement.Instance.StopCrouch();
@@ -472,7 +537,41 @@ namespace KarlsonMP
                 Inventory.RemoveWeapon(message.GetInt());
                 return;
             }
-            Inventory.GiveWeapon(message.GetString(), message.GetVector3(), message.GetVector3(), message.GetVector3(), message.GetVector3(), message.GetString(), message.GetFloat(), message.GetFloat(), message.GetInt(), message.GetInt(), message.GetFloat(), message.GetFloat(), message.GetFloat(), message.GetFloat(), message.GetFloat(), message.GetFloat());
+            // C# evaluates arguments left to right, so this reads the packet in order
+            string model = message.GetString();
+            Vector3 localScale = message.GetVector3(), meshRotation = message.GetVector3(), gunTip = message.GetVector3(), viewOffset = message.GetVector3();
+            string soundName = message.GetString();
+            float recoil = message.GetFloat(), attackSpeed = message.GetFloat();
+            int magazine = message.GetInt(), bulletCount = message.GetInt();
+            float spread = message.GetFloat(), cooldown = message.GetFloat(), boostRecoil = message.GetFloat(), maxDamage = message.GetFloat(), damageDropoff = message.GetFloat(), damageScaleByDist = message.GetFloat();
+            // optional fields (newer servers): aim fov, aim spread multiplier, display name,
+            // then weapon kind (gun / explosive / grapple), recoil while moving, blast radius
+            float aimFov = 0f, aimSpreadMul = 0.5f, moveRecoil = 0f, blastRadius = 0f, handScale = 1f;
+            Vector3 handOffset = Vector3.zero;
+            string displayName = "", kind = "";
+            if (message.UnreadBits > 0)
+            {
+                try
+                {
+                    aimFov = message.GetFloat();
+                    aimSpreadMul = message.GetFloat();
+                    displayName = message.GetString();
+                    if (message.UnreadBits > 0)
+                    {
+                        kind = message.GetString();
+                        moveRecoil = message.GetFloat();
+                        blastRadius = message.GetFloat();
+                        if (message.UnreadBits >= 128)
+                        {
+                            // how the gun sits in our hand on other players' screens
+                            handOffset = message.GetVector3();
+                            handScale = message.GetFloat();
+                        }
+                    }
+                }
+                catch { }
+            }
+            Inventory.GiveWeapon(model, localScale, meshRotation, gunTip, viewOffset, soundName, recoil, attackSpeed, magazine, bulletCount, spread, cooldown, boostRecoil, maxDamage, damageDropoff, damageScaleByDist, aimFov, aimSpreadMul, displayName, kind, moveRecoil, blastRadius, handOffset, handScale);
         }
 
         [MessageHandler(Packet_S2C.collisions)]
@@ -517,6 +616,81 @@ namespace KarlsonMP
             FileHandler.HandleFilePart(message.GetBytes());
         }
 
+        [MessageHandler(Packet_S2C.heldWeapon)]
+        public static void HeldWeapon(Message message)
+        {
+            ushort id = message.GetUShort();
+            string model = message.GetString();
+            Vector3 scale = message.GetVector3(), rotation = message.GetVector3();
+            Vector3 handOffset = Vector3.zero;
+            float handScale = 1f;
+            if (message.UnreadBits >= 128)
+            {
+                try { handOffset = message.GetVector3(); handScale = message.GetFloat(); }
+                catch { handOffset = Vector3.zero; handScale = 1f; }
+            }
+            var held = new Player.HeldInfo { model = model, scale = scale, rotation = rotation, handOffset = handOffset, handScale = handScale };
+            Player p = PlaytimeLogic.players.Find(x => x.id == id);
+            if (p != null)
+                p.SetHeldWeapon(held);
+            else
+                Player.pendingHeld[id] = held; // player object not made yet, apply when it is
+        }
+
+        [MessageHandler(Packet_S2C.rocket)]
+        public static void Rocket(Message message)
+        {
+            ushort shooter = message.GetUShort();
+            Vector3 pos = message.GetVector3(), euler = message.GetVector3(), velocity = message.GetVector3();
+            bool useGravity = message.GetBool();
+            float drag = message.GetFloat();
+            if (!ClientHandle.PlayerList) return;
+            RemoteRockets.Spawn(shooter, pos, euler, velocity, useGravity, Mathf.Clamp(drag, 0f, 100f));
+        }
+
+        [MessageHandler(Packet_S2C.grapple)]
+        public static void Grapple(Message message)
+        {
+            ushort id = message.GetUShort();
+            bool active = message.GetBool();
+            Vector3 point = message.GetVector3();
+            Player p = PlaytimeLogic.players.Find(x => x.id == id);
+            if (p != null)
+                p.SetGrapple(active, point);
+            else if (active)
+                Player.pendingGrapple[id] = point;
+            else
+                Player.pendingGrapple.Remove(id);
+        }
+
+        [MessageHandler(Packet_S2C.explosion)]
+        public static void Explosion(Message message)
+        {
+            ushort shooter = message.GetUShort();
+            Vector3 pos = message.GetVector3();
+            float radius = Mathf.Clamp(message.GetFloat(), 0.5f, 20f);
+            RemoteRockets.OnExplosion(shooter, pos);
+            Inventory.SpawnExplosion(pos, radius);
+        }
+
+        [MessageHandler(Packet_S2C.freeze)]
+        public static void Freeze(Message message)
+        {
+            TagMode.SetFrozen(Mathf.Clamp(message.GetFloat(), 0f, 60f));
+        }
+
+        [MessageHandler(Packet_S2C.nametagColor)]
+        public static void NametagColor(Message message)
+        {
+            ushort who = message.GetUShort();
+            string color = message.GetString();
+            Color? c = null;
+            if (!string.IsNullOrEmpty(color) && ColorUtility.TryParseHtmlString(color, out Color parsed))
+                c = parsed;
+            var p = PlaytimeLogic.players.FirstOrDefault(x => x.id == who);
+            if (p != null) p.nameColor = c;
+        }
+
         [MessageHandler(Packet_S2C.gamerules)]
         public static void Gamerules(Message message)
         {
@@ -535,6 +709,27 @@ namespace KarlsonMP
                         break;
                     case "ShowDamage":
                         Inventory.gamerule_ShowDamage = value == "1";
+                        break;
+                    case "AllowSlide":
+                        MovementRules.SetAllowSlide(value == "1");
+                        break;
+                    case "AllowJump":
+                        MovementRules.AllowJump = value == "1";
+                        break;
+                    case "TagReach":
+                        if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float reach))
+                            TagMode.Reach = Mathf.Clamp(reach, 0.5f, 50f);
+                        break;
+                    case "TagHitbox":
+                        if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float hb))
+                            TagMode.Hitbox = Mathf.Clamp(hb, 0.1f, 10f);
+                        break;
+                    case "TagXRay":
+                        TagMode.SetXRay(value);
+                        break;
+                    case "TagMode":
+                        TagMode.Enabled = value == "1";
+                        if (!TagMode.Enabled) TagMode.SetFrozen(0f);
                         break;
                 }
             }

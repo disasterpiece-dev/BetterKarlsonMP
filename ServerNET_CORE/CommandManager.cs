@@ -41,18 +41,56 @@ namespace ServerKMP
                 else GamemodeManager.LoadGamemode(args[1]);
             });
 
+            // moderation + movement rules (shared with in-game admin commands)
+            foreach (var name in Moderation.CommandNames)
+                commands.Add(name, (args) => Console.WriteLine(Moderation.HandleCommand(args, "Console")));
+
+            // admins: they can use every console command from chat with ! in front
+            commands.Add("op", (args) =>
+            {
+                if (args.Length != 2) Console.WriteLine("op <id|name> - make a player admin (until they disconnect)");
+                else Console.WriteLine(Admins.Op(args[1]));
+            });
+            commands.Add("deop", (args) =>
+            {
+                if (args.Length != 2) Console.WriteLine("deop <id|name> - take admin away");
+                else Console.WriteLine(Admins.Deop(args[1]));
+            });
+            commands.Add("admins", (_) => Console.WriteLine(Admins.List()));
+
             commands.Add("cmds", (_) =>
             {
                 Console.WriteLine("List of commands:");
                 foreach (var x in commands)
                     Console.WriteLine(x.Key);
+                if (GamemodeManager.currentGamemode != null)
+                    foreach (var x in GamemodeManager.currentGamemode.ConsoleCommands)
+                        Console.WriteLine(x + " (gamemode)");
             });
+        }
+
+        /// <summary>A console command (the core's or the current gamemode's).</summary>
+        public static bool IsCommand(string label)
+            => commands.ContainsKey(label) || (GamemodeManager.currentGamemode != null && GamemodeManager.currentGamemode.ConsoleCommands.Contains(label));
+
+        /// <summary>Run a console command and return what it printed instead of printing it (for admins in chat).</summary>
+        public static string ExecuteCaptured(string label, string[] args)
+        {
+            var old = Console.Out;
+            var sw = new StringWriter();
+            Console.SetOut(sw);
+            try { Execute(label, args); }
+            catch (Exception e) { sw.WriteLine("Error: " + e.Message); }
+            finally { Console.SetOut(old); }
+            return sw.ToString();
         }
 
         public static void Execute(string label, string[] args)
         {
             if (commands.TryGetValue(label, out var value))
                 value(args);
+            else if (GamemodeManager.currentGamemode != null && GamemodeManager.currentGamemode.OnConsoleCommand(args))
+                return;
             else
                 Console.WriteLine($"Unknown command {label}. Run 'cmds' for a list of commands");
         }

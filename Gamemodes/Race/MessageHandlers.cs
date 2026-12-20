@@ -33,6 +33,7 @@ namespace Race
                 return;
             }
             GamemodeEntry.players.Add(handshake.fromId, new Player(handshake.fromId, handshake.username));
+            if (Admins.IsAdmin(handshake.fromId)) GamemodeEntry.players[handshake.fromId].EnableAdmin(); // stays admin when the gamemode changes
 
             // send playerjoin to all except client
             new MessageServerToClient.MessagePlayerJoinLeave(handshake.fromId, handshake.username).SendToAll(handshake.fromId);
@@ -207,13 +208,6 @@ namespace Race
                     else
                         GamemodeManager.LoadGamemode(args[1]);
                 }
-                if (args[0] == "!kick")
-                {
-                    if (args.Length != 2)
-                        new MessageServerToClient.MessageChatMessage("Usage: !kick <id>").Send(chat.fromId);
-                    else
-                        NetManager.KickClient(ushort.Parse(args[1]), "Kicked by admin " + GamemodeEntry.players[chat.fromId].username);
-                }
                 if (args[0] == "!o")
                 {
                     if (chat.message.Length < 3)
@@ -221,6 +215,8 @@ namespace Race
                     else
                         new MessageServerToClient.MessageChatMessage(GamemodeEntry.players[chat.fromId].username + " has an announcment:\n<size=25><color=red>(!)</color> " + chat.message.Substring(3) + "</size>").SendToAll();
                 }
+                // anything else the server console knows (!kick, !ban, !maps, !cmds, !op, ...)
+                Admins.RunFromChat(chat.fromId, args, "map", "gamemode");
                 return;
             }
 

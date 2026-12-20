@@ -12,7 +12,7 @@ namespace ServerKMP
         public static void LoadConfig()
         {
             if (!File.Exists("config"))
-                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA");
+                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true");
             string[] lines = File.ReadAllLines("config");
             foreach (var line in lines)
             {
@@ -35,6 +35,12 @@ namespace ServerKMP
                     case "motd":
                         MOTD = NetworkManager.MOTD = split[1].Trim();
                         break;
+                    case "allow_slide":
+                        ALLOW_SLIDE = ParseBool(split[1]);
+                        break;
+                    case "allow_jump":
+                        ALLOW_JUMP = ParseBool(split[1]);
+                        break;
                     default:
                         Console.WriteLine($"[ERROR] Found unknown key in config '{split[0]}'");
                         Console.WriteLine($"[ERROR] Line: '{line}'");
@@ -49,5 +55,13 @@ namespace ServerKMP
         public static string GAMEMODE { get; private set; } = "FFA";
         public static ushort MAX_PLAYERS { get; private set; } = 16;
         public static string MOTD = "<MOTD>";
+        public static bool ALLOW_SLIDE = true;
+        public static bool ALLOW_JUMP = true;
+
+        private static bool ParseBool(string s)
+        {
+            s = s.Trim().ToLower();
+            return s == "true" || s == "1" || s == "on" || s == "yes";
+        }
     }
 }

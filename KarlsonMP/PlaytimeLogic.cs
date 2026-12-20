@@ -56,6 +56,7 @@ namespace KarlsonMP
 
         public static void Update()
         {
+            Crosshair.SaveColorIfDirty();
             if (Input.GetKeyDown(KeyCode.BackQuote))
                 console.show = !console.show;
 
@@ -137,16 +138,18 @@ namespace KarlsonMP
             {
                 if (chatOpened)
                     chatOpened = false;
+                else if (Inventory.MenuOpen)
+                    Inventory.CloseMenu();
                 else
                     ForcePause(!paused);
             }
-            if (!paused)
+            if (!paused && !Inventory.MenuOpen)
             {
                 if (Input.GetKeyDown(KeyCode.Y) || Input.GetKeyDown(KeyCode.Return))
                     chatOpened = true;
             }
 
-            if (paused)
+            if (paused || Inventory.MenuOpen)
             {
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
@@ -229,11 +232,13 @@ namespace KarlsonMP
         }
 
         private static int pauseState = 0, pauseTick = 0;
-        private const string watermark = "made by devilexe.\nmodels by nonagon.";
+        private const string watermark = "made by devilexe.\nmodels by nonagon.\nupdated with love by disasterpiece <3";
         public static bool showDebug = true;
         private static string ConsoleInput = "";
 
         private static bool chatOpened = false;
+        // true while typing in chat/console, paused or in the inventory menu, so hotkeys (weapon switch etc.) don't fire
+        public static bool InputBlocked => paused || chatOpened || Inventory.MenuOpen || (console != null && console.show);
         private static string chatContent = "";
         private static string chat = "Press <b>Y</b> or <b>Enter</b> to chat.";
         static string chat_stripped = "Press <b>Y</b> or <b>Enter</b> to chat.";
@@ -248,6 +253,7 @@ namespace KarlsonMP
 
         private static Texture2D hpBar_black, hpBar_green;
         private static GUIStyle nameStyle;
+        private static readonly Color defaultNameColor = new Color(0.7f, 0.7f, 0.7f, 0.7f);
         public static void Start()
         {
             hpBar_black = new Texture2D(1, 1);
@@ -356,6 +362,8 @@ namespace KarlsonMP
 
                     Inventory.EnableHitmarker = GUI.Toggle(new Rect(170f, 45f, 130f, 20f), Inventory.EnableHitmarker, "Show Hitmarker");
                     Inventory.ShowDamage = GUI.Toggle(new Rect(170f, 65f, 130f, 20f), Inventory.ShowDamage, "Show Damage");
+
+                    DrawCrosshairColorPicker();
                 }
             }, false);
 
@@ -394,8 +402,121 @@ namespace KarlsonMP
         static int settings_tab = 0;
         static GameObject crosshairRef;
         static GuiSliderAndTextbox crosshair_thick, crosshair_gap, crosshair_len;
+
+        static readonly (string name, Color color)[] crosshairPresets = new (string, Color)[] {
+            ("W", Color.white), ("R", Color.red), ("G", Color.green),
+            ("C", Color.cyan), ("Y", Color.yellow), ("M", Color.magenta),
+        };
+        static Texture2D crosshairPreviewTx;
+
+        static void DrawCrosshairColorPicker()
+        {
+            Color c = Crosshair.CrosshairColor;
+            GUI.Label(new Rect(170f, 88f, 150f, 20f), "<b>Crosshair Color</b>");
+
+            // presets
+            for (int i = 0; i < crosshairPresets.Length; i++)
+            {
+                var preset = crosshairPresets[i];
+                Color old = GUI.backgroundColor;
+                GUI.backgroundColor = preset.color;
+                if (GUI.Button(new Rect(170f + i * 36f, 108f, 32f, 20f), preset.name))
+                    c = new Color(preset.color.r, preset.color.g, preset.color.b, c.a);
+                GUI.backgroundColor = old;
+            }
+
+            // channel sliders (0-255)
+            float ChannelSlider(string label, float v, float y)
+            {
+                GUI.Label(new Rect(170f, y - 4f, 15f, 20f), label);
+                v = GUI.HorizontalSlider(new Rect(185f, y, 150f, 20f), v * 255f, 0f, 255f) / 255f;
+                GUI.Label(new Rect(340f, y - 4f, 35f, 20f), Mathf.RoundToInt(v * 255f).ToString());
+                return v;
+            }
+            c.r = ChannelSlider("R", c.r, 136f);
+            c.g = ChannelSlider("G", c.g, 156f);
+            c.b = ChannelSlider("B", c.b, 176f);
+            c.a = ChannelSlider("A", c.a, 196f);
+
+            // preview swatch
+            if (crosshairPreviewTx == null)
+            {
+                crosshairPreviewTx = new Texture2D(1, 1);
+                crosshairPreviewTx.SetPixel(0, 0, Color.white);
+                crosshairPreviewTx.Apply();
+            }
+            Color oldColor = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(new Rect(380f, 132f, 50f, 76f), crosshairPreviewTx);
+            GUI.color = oldColor;
+
+            if (c != Crosshair.CrosshairColor)
+                Crosshair.SetColor(c);
+        }
+
         public static class Crosshair
         {
+            // ---- color ----
+            public static Color CrosshairColor { get; private set; } = Color.white;
+            static bool colorDirty = false;
+            static float colorChangedAt = 0f;
+            static string ColorFile => System.IO.Path.Combine(Loader.KMP_ROOT, "crosshair_color.txt");
+
+            /// <summary>Set the crosshair color, applies right away and gets saved shortly after.</summary>
+            public static void SetColor(Color c)
+            {
+                CrosshairColor = c;
+                ApplyColor();
+                colorDirty = true;
+                colorChangedAt = Time.unscaledTime;
+            }
+
+            /// <summary>Paint the crosshair with the current color (call when a level loads, the crosshair may be new).</summary>
+            public static void ApplyColor()
+            {
+                if (crosshairRef == null)
+                    crosshairRef = GameObject.Find("/Managers (1)/UI/Game/Crosshair");
+                if (crosshairRef == null) return;
+                foreach (var img in crosshairRef.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+                    img.color = CrosshairColor;
+            }
+
+            /// <summary>Read the saved color (doesn't apply it, the crosshair might not exist yet).</summary>
+            public static void LoadColor()
+            {
+                try
+                {
+                    if (!System.IO.File.Exists(ColorFile)) return;
+                    var parts = System.IO.File.ReadAllText(ColorFile).Trim().Split(' ');
+                    if (parts.Length != 4) return;
+                    var inv = System.Globalization.CultureInfo.InvariantCulture;
+                    CrosshairColor = new Color(
+                        float.Parse(parts[0], inv), float.Parse(parts[1], inv),
+                        float.Parse(parts[2], inv), float.Parse(parts[3], inv));
+                }
+                catch (Exception e)
+                {
+                    KMP_Console.Log("[Crosshair] Couldn't load saved color: " + e.Message);
+                }
+            }
+
+            /// <summary>Save once the color stopped changing for a bit (sliders change it every frame while dragging).</summary>
+            public static void SaveColorIfDirty()
+            {
+                if (!colorDirty || Time.unscaledTime - colorChangedAt < 0.5f) return;
+                colorDirty = false;
+                try
+                {
+                    var inv = System.Globalization.CultureInfo.InvariantCulture;
+                    var c = CrosshairColor;
+                    System.IO.File.WriteAllText(ColorFile, string.Format(inv, "{0} {1} {2} {3}", c.r, c.g, c.b, c.a));
+                }
+                catch (Exception e)
+                {
+                    KMP_Console.Log("[Crosshair] Couldn't save color: " + e.Message);
+                }
+            }
+
             public static void SetThick(float val)
             {
                 if (crosshairRef == null)
@@ -475,6 +596,7 @@ namespace KarlsonMP
                 // TODO: check if we have line of sight to the player maybe?
                 Vector2 textSize = GUI.skin.label.CalcSize(new GUIContent(text));
                 textSize.x += 10f;
+                nameStyle.normal.textColor = p.nameColor ?? defaultNameColor;
                 GUI.Label(new Rect(pos.x - textSize.x / 2, (Screen.height - pos.y) - textSize.y / 2, textSize.x, textSize.y), text, nameStyle);
             }
 
@@ -534,7 +656,7 @@ namespace KarlsonMP
             if (pauseState > 2) if (GUI.Button(new Rect(50, Screen.height - 110, 120, 20), "Disconnect")) DisconnectToBrowser();
             if (pauseState > 3) if (GUI.Button(new Rect(50, Screen.height - 130, 120, 20), "Settings")) settings.show = !settings.show;
             if (pauseState > 4) if (GUI.Button(new Rect(50, Screen.height - 150, 120, 20), "Console")) console.show = !console.show;
-            if (pauseState > 5) GUI.Label(new Rect(50, Screen.height - 185, 120, 40), watermark.Substring(0, pauseState - 5));
+            if (pauseState > 5) GUI.Label(new Rect(50, Screen.height - 205, 300, 60), watermark.Substring(0, pauseState - 5));
 
             settings.draw();
         }
@@ -564,6 +686,7 @@ namespace KarlsonMP
             CrouchFixes.Reset();
             KTickManager.Reset();
             nametagDistance = 50f;
+            TagMode.Reset();
             FileHandler.Reset();
         }
 

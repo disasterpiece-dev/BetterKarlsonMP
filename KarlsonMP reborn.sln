@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FFA", "Gamemodes\FFA\FFA.cs
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Race", "Gamemodes\Race\Race.csproj", "{160D33B3-495B-4D7C-BE3C-4C3FDD8E65C1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tag", "Gamemodes\Tag\Tag.csproj", "{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -73,6 +75,14 @@ Global
 		{160D33B3-495B-4D7C-BE3C-4C3FDD8E65C1}.Release|Any CPU.Build.0 = Release|Any CPU
 		{160D33B3-495B-4D7C-BE3C-4C3FDD8E65C1}.Release|KarlsonMP.ActiveCfg = Release|Any CPU
 		{160D33B3-495B-4D7C-BE3C-4C3FDD8E65C1}.Release|KarlsonMP.Build.0 = Release|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Debug|KarlsonMP.ActiveCfg = Debug|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Debug|KarlsonMP.Build.0 = Debug|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Release|KarlsonMP.ActiveCfg = Release|Any CPU
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61}.Release|KarlsonMP.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -80,6 +90,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{2925C41A-FF52-43F9-8FFA-BC77B50EC000} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{160D33B3-495B-4D7C-BE3C-4C3FDD8E65C1} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{5A3E7C21-7B4D-4E2A-9C61-3D1F0A7B7A61} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {1ADF12F3-5B30-4194-861C-750025A008F7}

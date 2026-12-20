@@ -37,6 +37,7 @@ namespace KarlsonMP
             try
             {
                 harmony.PatchAll();
+                SafePatches.Apply(harmony); // jump / look hooks, these fail softly
             }
             catch (Exception e)
             {
@@ -112,11 +113,34 @@ namespace KarlsonMP
                 if (args[1] == "speed")
                     UnityEngine.Object.FindObjectOfType<Debug>().speedOn = args[2] == "1";
             });
+            PlaytimeLogic.Crosshair.LoadColor();
             KMP_Console.commands.Add("crosshair", (args) =>
             {
+                // crosshair color <#hex | r g b [a]>  (0-255)
+                if (args.Length >= 3 && args[1] == "color")
+                {
+                    Color c;
+                    if (args.Length == 3 && ColorUtility.TryParseHtmlString(args[2].StartsWith("#") ? args[2] : "#" + args[2], out c))
+                        PlaytimeLogic.Crosshair.SetColor(c);
+                    else if ((args.Length == 5 || args.Length == 6)
+                        && byte.TryParse(args[2], out byte r) && byte.TryParse(args[3], out byte g) && byte.TryParse(args[4], out byte b))
+                    {
+                        byte a = 255;
+                        if (args.Length == 6 && !byte.TryParse(args[5], out a))
+                        {
+                            KMP_Console.Log("crosshair color [#hex | r g b [a]] (0-255)", true);
+                            return;
+                        }
+                        PlaytimeLogic.Crosshair.SetColor(new Color32(r, g, b, a));
+                    }
+                    else
+                        KMP_Console.Log("crosshair color [#hex | r g b [a]] (0-255)", true);
+                    return;
+                }
                 if (args.Length != 3)
                 {
                     KMP_Console.Log("crosshair [len|gap|thick|hitmarker|damage] [value]", true);
+                    KMP_Console.Log("crosshair color [#hex | r g b [a]] (0-255)", true);
                     return;
                 }
                 if (args[1] == "len")

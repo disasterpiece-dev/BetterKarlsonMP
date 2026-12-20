@@ -1,0 +1,65 @@
+# Publishes the client you just built (build\KMP) to the "deploy" branch of this repo on GitHub.
+# Everyone's game downloads it the next time they click KarlsonMP (see Preloader\UpdateConfig.cs).
+#
+#   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1         (asks before pushing)
+#   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1 -Yes    (doesn't ask)
+param([switch]$Yes)
+$ErrorActionPreference = "Stop"
+
+$Files = @("KarlsonMP.dll", "Preloader.dll", "RiptideNetworking.dll", "karlsonmp.bundle")
+$Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$Build = Join-Path $Root "build\KMP"
+function Fail($msg) { Write-Host "error: $msg" -ForegroundColor Red; exit 1 }
+function RunGit { & git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed" } }
+
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail "git isn't installed (https://git-scm.com)" }
+& git -C $Root rev-parse --git-dir *> $null; if ($LASTEXITCODE -ne 0) { Fail "$Root isn't a git repo" }
+& git -C $Root remote get-url origin *> $null; if ($LASTEXITCODE -ne 0) { Fail "this repo has no 'origin' remote (the GitHub repo to push to)" }
+foreach ($f in $Files) { if (-not (Test-Path -LiteralPath (Join-Path $Build $f))) { Fail "$Build\$f is missing. Build the client first (README, section 3.1)." } }
+
+$Work = Join-Path ([IO.Path]::GetTempPath()) ("kmp-deploy-" + [guid]::NewGuid().ToString("N"))
+try {
+    Write-Host "Getting the deploy branch..."
+    & git -C $Root ls-remote --exit-code --heads origin deploy *> $null
+    if ($LASTEXITCODE -eq 0) {
+        RunGit -C $Root fetch -q origin deploy
+        RunGit -C $Root worktree add -q --force -B deploy $Work FETCH_HEAD
+    } else {
+        Write-Host "(no deploy branch yet, making one)"
+        RunGit -C $Root worktree add -q --force --detach $Work
+        RunGit -C $Work checkout -q --orphan deploy
+        & git -C $Work rm -rfq . *> $null
+        RunGit -C $Work clean -fdxq
+    }
+
+    $filesDir = Join-Path $Work "files"
+    if (Test-Path $filesDir) { Remove-Item -Recurse -Force $filesDir }
+    New-Item -ItemType Directory -Path $filesDir | Out-Null
+    $lines = @()
+    foreach ($f in $Files) {
+        Copy-Item -LiteralPath (Join-Path $Build $f) -Destination (Join-Path $filesDir $f) -Force
+        $h = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $filesDir $f)).Hash.ToLowerInvariant()
+        $lines += "${f}:$h"
+    }
+    [IO.File]::WriteAllText((Join-Path $Work "hashmap"), (($lines -join "`n") + "`n"))
+    [IO.File]::WriteAllText((Join-Path $Work "README.md"), "# deploy branch`n`nMade by ``installer/deploy.sh`` / ``installer/deploy.ps1``, don't edit by hand.`nThe KarlsonMP Preloader downloads ``hashmap`` (one ``file:sha256`` per line) and the changed files from ``files/`` when the game starts.`n")
+
+    RunGit -C $Work add -A
+    & git -C $Work diff --cached --quiet
+    if ($LASTEXITCODE -eq 0) { Write-Host "Nothing changed since the last deploy, nothing to push."; exit 0 }
+    Write-Host ""
+    Write-Host "Files going out:"
+    foreach ($l in $lines) { Write-Host "  $l" }
+    Write-Host ""
+    RunGit -C $Work commit -q -m ("Deploy " + (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm") + " UTC")
+    if (-not $Yes) {
+        $ans = Read-Host "Push this to GitHub? Everyone's game will download it next time they start KarlsonMP. [y/N]"
+        if ($ans -notmatch '^(y|yes)$') { Write-Host "Not pushed."; exit 1 }
+    }
+    RunGit -C $Work push -q origin deploy
+    Write-Host "Deployed. Players get it the next time they click KarlsonMP." -ForegroundColor Green
+}
+finally {
+    & git -C $Root worktree remove --force $Work *> $null
+    if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }
+}

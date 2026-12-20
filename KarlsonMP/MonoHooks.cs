@@ -52,6 +52,7 @@ namespace KarlsonMP
             Time.timeScale = 1f;
             PlaytimeLogic.Update();
             Inventory.Update();
+            TagMode.Update();
             Scoreboard.Update();
             KMP_Console.OnUpdate();
         }

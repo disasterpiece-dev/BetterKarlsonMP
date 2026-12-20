@@ -1,0 +1,399 @@
+# KarlsonMP (modded)
+
+A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/KarlsonMP) by devilExE (models by nonagon), the multiplayer mod for Dani's **Karlson** (itch.io version). It runs through the [Loadson](https://github.com/karlsonmodding/Loadson) mod loader.
+
+### About this fork
+- **The base** (networking, server, the original FFA/Race gamemodes, the loader) is devilExE's KarlsonMP reborn. All credit for that goes to them, see [Credits](#credits). This repo is a fork, so the commit history shows exactly what's theirs and what was added.
+- **The additions** listed below (weapons, inventory, Tag, moderation, installer, auto-update...) were written with [Claude Code](https://claude.com/claude-code), an AI coding tool. I came up with the features, decided how they should work, tested them in game with friends and reported what was broken until it played right. The code itself is mostly AI-written, and I'm saying so up front.
+
+## What this version adds
+
+**Gameplay**
+- **FFA:** you get full health back when you kill someone
+- **Kill feed** shows which gun was used: `player [Sniper] victim`
+- **9 weapons:** AK-47, Shotgun, Sniper, Deagle, Uzi, Pistol, plus the rest of Karlson's arsenal: Pump Shotgun, the real Karlson **Boomer** (same rocket as in Karlson: it drops with gravity, and shooting close to yourself sends you flying) and the real **Grappler**
+- **Sniper** always does 100 damage per hit (one shot kill), and knocks you backwards like the shotgun does, only harder
+- **Other players see which gun you're holding** instead of everyone always holding a pistol, and they see your **grapple rope**
+- **Inventory (`U`):** a 5 slot hotbar, everything else sits in the inventory. Pick which 5 guns you carry, your layout is saved in `hotbar.txt`
+- **Weapon switching** with `1` to `5` or the scroll wheel, the hotbar in the bottom left highlights the gun you're holding
+- **Aiming:** hold right click to zoom, with lower sensitivity and tighter spread. The Sniper gets a scope.
+- **Crosshair color** setting (Settings → Crosshair tab), saved between launches
+- **All 11 original Karlson levels** playable in multiplayer (Tutorial, Sandbox 0 to 2, Escape 0 to 3, Sky 0 to 2)
+- **Tag gamemode:** everyone readies up, random players become taggers, everyone spawns at the map's spawn, taggers have to click runners from up close. See [Tag](#tag-gamemode)
+
+**Server**
+- Settings to **disable sliding** and **disable jumping**, live or in the config
+- **Kick**, **ban** (name + IP, saved to disk) and **chat timeout** (timed mute), from the server console or in-game as an admin
+
+---
+
+## Table of contents
+1. [Installing the client (players)](#1-installing-the-client-players)
+2. [Running a server](#2-running-a-server)
+3. [Building from source](#3-building-from-source)
+4. [Compatibility notes](#4-compatibility-notes)
+5. [Troubleshooting](#5-troubleshooting)
+
+---
+
+## 1. Installing the client (players)
+
+You need:
+- **Karlson** from [itch.io](https://danidev.itch.io/karlson), the **Windows** build. Loadson hooks in through a Windows DLL (UnityDoorstop's `winhttp.dll`), so on Linux you run the Windows build through Wine, Proton, Lutris or Bottles.
+- **Loadson**, the mod loader: get it from the [Loadson GitHub page](https://github.com/karlsonmodding/Loadson) and follow its install instructions. Start Karlson through it once.
+- **The installer package** `KarlsonMP-modded.zip` (from whoever built it, or make it yourself: [3.3](#33-making-the-installer-package)). You **don't** need to install the official KarlsonMP first, the installer downloads what it needs.
+
+### Step 1: run the installer
+Close Karlson, unzip `KarlsonMP-modded.zip`, then:
+
+**Windows:** double click `install.bat`. (SmartScreen may complain about a downloaded script: **More info** → **Run anyway**.)
+
+**Linux:**
+```bash
+bash install.sh
+```
+It looks for the Loadson folder in your Wine prefixes (`~/.wine`, `$WINEPREFIX`, Steam/Proton `compatdata`, Lutris, Bottles, PlayOnLinux). If it finds several it asks which one, and if it finds none, point it at the folder yourself:
+```bash
+bash install.sh --dir "/path/to/drive_c/users/<you>/AppData/Roaming/Loadson"
+```
+
+What the installer does:
+1. Downloads the extra libraries the official KarlsonMP uses (map loader, protobuf and so on) from the official KarlsonMP deploy branch on GitHub, and checks each one against the official MD5 hash. Files that are already up to date are skipped.
+2. Copies the 4 modded files (`KarlsonMP.dll`, `Preloader.dll`, `RiptideNetworking.dll`, `karlsonmp.bundle`) into `Loadson/KarlsonMP`.
+3. Writes `modded-install.txt` there, so you can tell a modded install apart.
+
+> **Why replace `Preloader.dll` too?** The official Preloader has an auto-updater. On every launch it re-downloads the official files and **overwrites the modded `KarlsonMP.dll`**. The Preloader in this repo has the updater turned off. The downside is that you won't get official KarlsonMP updates automatically anymore.
+
+### Manual install (if you don't want to run a script)
+1. In the Loadson launcher, click **Download KarlsonMP**, then **Open KarlsonMP**, wait for it to reach the server browser, and close the game. That pulls in the libraries.
+2. Copy the 4 files from the package's `KMP` folder (or `build/KMP` after building) into the KarlsonMP folder, replacing what's there:
+
+| Setup | KarlsonMP folder |
+|---|---|
+| Windows | `%appdata%\Loadson\KarlsonMP\` (paste it into the Explorer address bar) |
+| Linux, Wine | `~/.wine/drive_c/users/<you>/AppData/Roaming/Loadson/KarlsonMP/` (or the same path inside whatever prefix Karlson uses) |
+
+### Step 3: play
+1. Start Karlson through Loadson and click **Open KarlsonMP**.
+2. Type a username at the top (3 to 32 characters: letters, numbers, `_` and `.`).
+3. Click **Add Server**, enter `ip:port` (for example `123.45.67.89:11337`), select the server, then click **Connect**.
+
+### Controls
+| Key | Action |
+|---|---|
+| `1` to `5` / scroll wheel | Switch weapon (hotbar slots) |
+| `U` | Inventory: click a weapon then a hotbar slot to put it there, click two slots to swap, right click a slot to send it back. `U` or `Esc` closes it |
+| Pick up / drop key | Next / previous weapon (old KarlsonMP bindings, still work) |
+| Right mouse (hold) | Aim |
+| `R` | Reload |
+| `Y` or `Enter` | Chat |
+| `Tab` | Scoreboard |
+| `Esc` | Pause menu (settings, disconnect) |
+| `` ` `` | Console |
+| `F5` | Network stats |
+| `F` | Tag: ready / not ready |
+| Left click | Tag: tag the runner you're aiming at (within the reach, 3.5m by default) |
+
+Crosshair color can also be set from the console, for example in `autoexec.txt` inside the KarlsonMP folder:
+```
+crosshair color #00ff00
+crosshair color 255 0 0 200
+```
+
+### Updates
+Once installed, the mod **updates itself**: every time you click KarlsonMP in Loadson, it checks this repo's `deploy` branch and downloads anything that changed (you'll see "Checking for updates" for a second). If GitHub can't be reached it just starts with what you have.
+- To turn it off (for example while testing your own build), create an empty file called `no-autoupdate.txt` in the KarlsonMP folder.
+- What it did is written to `update-log.txt` in the same folder.
+- `Preloader.dll` (the updater itself) can't replace itself while the game is running. When it changes, run the installer again.
+
+### Uninstall / go back to official
+Run `uninstall.bat` (Windows) or `bash install.sh --uninstall` (Linux). It downloads the official versions of the 4 files back over the modded ones and leaves your settings alone. Or by hand: delete the KarlsonMP folder from the table above and click **Download KarlsonMP** in Loadson again.
+
+---
+
+## 2. Running a server
+
+The server is a standalone program. Players don't need it, only whoever hosts.
+
+### Folder layout
+```
+server/
+├── ServerNET_CORE          (Linux)  or  ServerNET_CORE.exe (Windows)
+├── Gamemodes/
+│   ├── FFA.dll
+│   ├── Race.dll            (optional)
+│   └── Tag.dll             (optional)
+├── config                  (created on first start)
+├── adminpass               (create this yourself, see below)
+├── bans.txt                (created when someone gets banned)
+└── Maps/                   (created on first start, custom .kme maps go here)
+```
+See [3.2](#32-building-the-server) for how to build these files.
+
+### Start it
+**Windows:** double-click `ServerNET_CORE.exe`, or run it from a terminal:
+```powershell
+.\ServerNET_CORE.exe
+```
+
+**Linux:**
+```bash
+chmod +x ServerNET_CORE
+```
+```bash
+./ServerNET_CORE
+```
+To keep it running after you close SSH, start it inside `tmux` or `screen`:
+```bash
+tmux new -s kmp ./ServerNET_CORE
+```
+(Detach with `Ctrl+B` then `D`. Reattach with `tmux attach -t kmp`.)
+
+### Open the port
+The server uses **UDP** port `11337` by default.
+- **Windows:** allow it when the firewall popup appears, or add an inbound UDP rule for the port.
+- **Linux with ufw:**
+  ```bash
+  sudo ufw allow 11337/udp
+  ```
+- **Hosting from home:** forward UDP `11337` on your router to the PC running the server.
+
+### `config` file
+Created on first start. All keys are optional:
+```ini
+#port to be used by Riptide
+port=11337
+
+#startup gamemode (file name in Gamemodes/ without .dll)
+gamemode=FFA
+
+max_players=16
+motd=My cool server
+tps=50
+
+#movement rules, can also be changed live with the 'slide' / 'jump' commands
+allow_slide=true
+allow_jump=true
+```
+
+### Admin password
+Create a file called `adminpass` next to the server. Its whole content is the password, with **no newline at the end**:
+
+**Windows (PowerShell):**
+```powershell
+Set-Content -Path adminpass -Value "yourpassword" -NoNewline
+```
+**Linux:**
+```bash
+printf 'yourpassword' > adminpass
+```
+In game, type `!admin` in chat and enter the password. A wrong password kicks you.
+
+### Commands
+Type these into the server window (console) **without** the `!`, or in game chat as an admin **with** the `!`:
+
+| Command | What it does |
+|---|---|
+| `kick <id\|name> [reason]` | Kick a player |
+| `ban <id\|name\|ip> [reason]` | Ban by name **and** IP (or an offline name/IP), saved in `bans.txt` |
+| `unban <name\|ip>` | Remove a ban (unbanning a name also lifts the IP ban made with it) |
+| `bans` | List bans |
+| `timeout <id\|name> <30s\|5m\|1h>` | Mute someone in chat for a while (they can still use `!` commands) |
+| `untimeout <id\|name>` | Remove a timeout |
+| `slide on\|off` | Allow/disallow sliding (crouching) |
+| `jump on\|off` | Allow/disallow jumping |
+| `players` | List online players with ID and IP |
+
+| `op <id\|name>` | Make a player admin (until they disconnect) |
+| `deop <id\|name>` | Take admin away |
+| `admins` | List admins who are online |
+
+**Admins can run every console command from chat** with a `!` in front: `!maps`, `!cmds`, `!map 8Sky0`, `!taggers 2`, `!op <name>` and so on. They get the command's output back in chat, and the server window logs `[ADMIN] <name> ran: ...`. That includes `!exit` (shuts the server down) and `!op` (admins can make other people admin), so only op people you trust.
+
+You become admin either with `op` from the console, or by typing `!admin` in game and entering the password from `adminpass`. It lasts until you disconnect, and it survives gamemode changes.
+
+Also: `map <name>`, `maps`, `gamemode <name>`, `cmds`, `exit`.
+In-game admin only: `!o <message>` (announcement), `!help`.
+Anyone (FFA): `!rs` resets your own score.
+
+> IP bans hit **everyone on that IP**. Players in the same house share one, and so does everyone when you test on localhost. Timeouts only last until the server restarts. Bans are permanent.
+
+### Tag gamemode
+Set `gamemode=Tag` in `config` (or `gamemode Tag` in the console, `!gamemode Tag` as an admin).
+
+1. **Lobby:** everyone presses `F` (or types `!ready`). The round starts as soon as there are at least 2 players and **all** of them are ready. The top of the screen shows who's ready.
+2. **Round start:** the server randomly picks the taggers (as many as the `taggers` setting, but always leaving at least 1 runner). Everyone spawns at the map's spawn: on the original Karlson levels that's where the vanilla game starts you, on custom maps it's the map's spawn point (a random one if it has several). A big **"You're a TAGGER"** or **"You're a RUNNER"** shows up in the middle of the screen, with TAGGER in red and RUNNER in blue.
+3. **Head start:** for 5 seconds (`tagheadstart`) taggers can't move or tag (they can look around), runners get a head start.
+4. **Playing:** taggers left click a runner they're aiming at, within 3.5 m (`tagreach`), to tag them. You don't need pixel perfect aim, and `taghitbox` makes runners easier to hit. Tagged runners become spectators. The time left is shown at the top center, with your role (**TAGGER** / **RUNNER**) under it the whole round. Nametags and player models are red for taggers and blue for runners. Taggers see runners through walls as a blue see-through silhouette (only the parts that are hidden behind something get it; turn it off with `tagxray off`).
+5. **End:** taggers win if they tag every runner before the time runs out. Runners win if at least one of them is still free when it does (or if all taggers leave). After 6 seconds everyone goes back to the lobby and has to ready up again.
+
+People who join mid-round spectate until the next one. Falling off the map puts you back at the spawn. Nobody has guns in Tag.
+
+| Console | In game (admin) | What it does |
+|---|---|---|
+| `taggers <n>` | `!taggers <n>` | How many taggers each round (default 1) |
+| `tagtime <seconds\|90s\|5m>` | `!tagtime ...` | Round length (default 5 minutes) |
+| `tagreach <meters>` | `!tagreach ...` | How far taggers can tag, measured from their camera (default 3.5, 0.5 to 50). Applies right away |
+| `taghitbox <multiplier>` | `!taghitbox ...` | Makes runners' hitbox bigger for tagging: 1 = normal, 2 = twice as wide and tall (default 1, 0.1 to 10). Only for tagging, it doesn't change collisions. Applies right away |
+| `tagheadstart <seconds>` | `!tagheadstart ...` | How long taggers are frozen at the start so runners can get away (default 5, 0 to 120). From the next round |
+| `tagxray on\|off` | `!tagxray ...` | Taggers see runners through walls (default on). Applies right away |
+| `tagstart` | `!tagstart` | Start a round now, without waiting for everyone to be ready |
+| `tagstop` | `!tagstop` | Stop the current round |
+| `tagstatus` | `!tagstatus` | Show the settings and the round state |
+
+All these settings are saved in a `tag_settings` file next to the server, so they survive restarts. The server checks every tag too: it ignores tags from anyone who isn't a tagger, and tags where the two players are further apart than the reach + half the hitbox multiplier + 4.5 m (room for ping, people move fast; 8.5 m with the defaults).
+
+### Maps
+Built-in maps (`map <name>`):
+`1Sandbox0` (default), `0Tutorial`, `2Sandbox1`, `3Sandbox2`, `4Escape0`, `5Escape1`, `6Escape2`, `7Escape3`, `8Sky0`, `9Sky1`, `10Sky2`.
+
+On the original levels, players spawn at the level start or where enemies used to stand, preferring spots away from other players. Custom KME maps go in `Maps/` as `name.kme` (or `name.kme_raw`) plus `name.kme_data`.
+
+---
+
+## 3. Building from source
+
+### Requirements
+| | Windows | Linux |
+|---|---|---|
+| Server + gamemodes | [.NET 10 SDK](https://dotnet.microsoft.com/download) | .NET 10 SDK (Ubuntu: `sudo apt install dotnet-sdk-10.0`, other distros: [Microsoft docs](https://learn.microsoft.com/dotnet/core/install/linux)) |
+| Client + Preloader | .NET 10 SDK, or a Visual Studio version with .NET 10 support | .NET 10 SDK. No Mono or Windows targeting pack needed, the project pulls the .NET Framework 4.7.2 reference assemblies from NuGet. |
+| Game files | A Karlson install | A Karlson install (the Windows or Linux build both work for building) |
+
+### Step 0: fill the `lib/` folder (client and Preloader only)
+The client compiles against the game's own DLLs, which can't be shipped. You copy them out of your Karlson install once.
+
+**Windows:** run `DevKit.exe` from the repo root and select your `Karlson.exe`.
+
+**Linux:**
+```bash
+./setup-lib.sh /path/to/Karlson
+```
+(Point it at the folder that contains `Karlson.x86_64` / `Karlson.exe`. It finds `Karlson_Data`, `Karlson_linux_Data` or `Karlson.app` on its own.)
+
+Both create `lib/` containing `Assembly-CSharp.dll`, `Unity.TextMeshPro.dll`, `UnityEngine*.dll`, `RiptideNetworking.dll` and `KarlsonMapEditor.LevelLoader.dll`. Delete `lib/` if you want to redo it.
+
+### 3.1 Building the client
+**Visual Studio (Windows):** open `KarlsonMP reborn.sln`, set the configuration to **Release** and build the `KarlsonMP` and `Preloader` projects.
+
+**Command line (Windows or Linux),** from the repo root:
+```bash
+dotnet build KarlsonMP/KarlsonMP.csproj -c Release
+```
+```bash
+dotnet build Preloader/Preloader.csproj -c Release
+```
+Output: `build/KMP/` with `KarlsonMP.dll`, `Preloader.dll`, `RiptideNetworking.dll` and `karlsonmp.bundle`. [Install them](#step-2-copy-the-modded-files-over-it) from there.
+
+> On Linux, build the projects one by one like above, **not** the whole `.sln`. The solution also contains `DevKit`, which is a Windows-only tool.
+
+### 3.2 Building the server
+`dotnet publish` makes a single self-contained executable, so the machine running the server **doesn't need .NET installed**. You can build for any OS from any OS.
+
+**Linux x64 server:**
+```bash
+dotnet publish ServerNET_CORE/ServerNET_CORE.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -o out/server
+```
+**Linux ARM64 server** (Raspberry Pi 4/5, ARM VPS):
+```bash
+dotnet publish ServerNET_CORE/ServerNET_CORE.csproj -c Release -r linux-arm64 --self-contained true -p:PublishSingleFile=true -o out/server
+```
+**Windows server:**
+```bash
+dotnet publish ServerNET_CORE/ServerNET_CORE.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/server
+```
+(Visual Studio users can also right-click `ServerNET_CORE` → Publish and use the included `Windows`, `linux-x64` or `Linux-arm64` profiles.)
+
+> The server also needs `lib/RiptideNetworking.dll`. If you skipped Step 0, download it from [RiptideKMP releases](https://github.com/devilExE3/RiptideKMP/releases/tag/v2.2.1) into `lib/`.
+
+**Gamemodes:**
+```bash
+dotnet build Gamemodes/FFA/FFA.csproj -c Release
+```
+```bash
+dotnet build Gamemodes/Race/Race.csproj -c Release
+```
+```bash
+dotnet build Gamemodes/Tag/Tag.csproj -c Release
+```
+Then copy the DLLs into the server's `Gamemodes` folder.
+
+Linux:
+```bash
+mkdir -p out/server/Gamemodes && cp Gamemodes/FFA/bin/Release/net10.0/FFA.dll Gamemodes/Race/bin/Release/net10.0/Race.dll Gamemodes/Tag/bin/Release/net10.0/Tag.dll out/server/Gamemodes/
+```
+Windows (PowerShell):
+```powershell
+New-Item -ItemType Directory -Force out\server\Gamemodes; Copy-Item Gamemodes\FFA\bin\Release\net10.0\FFA.dll, Gamemodes\Race\bin\Release\net10.0\Race.dll, Gamemodes\Tag\bin\Release\net10.0\Tag.dll out\server\Gamemodes\
+```
+`out/server` is now a complete server folder. Add an `adminpass` file and [start it](#start-it).
+
+### 3.3 Making the installer package
+After building the client and Preloader (so `build/KMP` has all 4 files), bundle them with the installers into `dist/KarlsonMP-modded.zip`. That one zip works for both Windows and Linux players.
+
+**Windows (PowerShell):**
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\package.ps1
+```
+
+**Linux** (needs `zip`):
+```bash
+bash installer/package.sh
+```
+
+The installer scripts live in `installer/`. They also work straight from the repo: if there's no `KMP` folder next to them they use `build/KMP`, so after building you can just run `installer\install.bat` or `bash installer/install.sh`.
+
+---
+
+### 3.4 Releasing an update (auto-update)
+The game downloads updates from the `deploy` branch of **your** GitHub repo. It's set up once, then each release is one command.
+
+**Once:** put your repo in `Preloader/UpdateConfig.cs`:
+```csharp
+public const string Endpoint = "https://raw.githubusercontent.com/<your-github-name>/<repo>/refs/heads/deploy";
+```
+While it still says `OWNER/REPO`, auto-update is off. Rebuild the Preloader after changing it, and give people the new `Preloader.dll` (with the installer) once.
+
+**Every release:** build the client ([3.1](#31-building-the-client)), so the files are in `build/KMP`, then:
+
+Windows (PowerShell):
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\deploy.ps1
+```
+Linux:
+```bash
+bash installer/deploy.sh
+```
+It puts `KarlsonMP.dll`, `Preloader.dll`, `RiptideNetworking.dll` and `karlsonmp.bundle` on the `deploy` branch with a `hashmap` of their SHA-256 hashes, shows you what's going out and asks before pushing. Players get it the next time they click KarlsonMP. If nothing changed, it pushes nothing.
+
+How the updater keeps this safe: it only talks to GitHub over HTTPS **with** certificate checks (the original KarlsonMP updater turned those off), it checks every file against its hash before replacing anything, it only writes plain file names into the KarlsonMP folder, and if anything goes wrong it starts the game with the files that are already installed.
+
+> **Important:** auto-update means whatever lands on the `deploy` branch runs on every player's PC. Anyone who can push to your repo (or who gets into your GitHub account) could ship them anything. Turn on two-factor authentication on GitHub and be careful who you give write access to.
+
+## 4. Compatibility notes
+- **Protocol version is unchanged (5).** The modded client can join official servers, where the new features just don't show up (no extra guns, plain kill feed and so on). Official clients can join modded servers too, **but on the new maps they spawn in the void**, so everyone on a modded server should use the modded client.
+- Every new network field is optional and appended at the end of existing packets, so mixed versions don't crash each other.
+- Sliding/jumping restrictions are enforced by the client. A cheater with a hacked client can get around them, same as anything else in KarlsonMP, since the game trusts the client.
+- **Other players see the gun you're holding** (C2S 11 / S2C 31, the server remembers everyone's current gun and sends it to people who join later). Every gun is drawn exactly where the default pistol sits: same hand, same rotation, its middle on the pistol's middle, so it doesn't matter where a model's pivot is. It's a plain model with no game scripts on it, so nothing can drag it around. Each model has a built-in length compared to the pistol (AK and shotguns about 2.2x, Uzi 1.3x, and so on, see `LengthVsPistol` in `KarlsonMP/Player.cs`). On top of that, an optional extra nudge and size multiplier come from the server's weapon list (the last two values on each weapon in `Gamemodes/FFA/Player.cs`: offset in meters right/up/forward, and a size multiplier). They also see your grapple rope (C2S 12 / S2C 32, sent only when it attaches, moves or lets go, so it costs basically nothing). They don't see your muzzle flash. Boomer explosions are relayed too (C2S 10 / S2C 30). Official clients get the old-style weapons on a modded server: no Boomer explosions, the grappler probably shows up as a broken gun, and they cycle through all 9 with no inventory.
+- **Tag** uses new packets: C2S 14 (tag a player), S2C 34 (freeze), S2C 35 (nametag color), the `TagMode` / `TagReach` / `TagHitbox` / `TagXRay` gamerules and a spawn marker (`y = -99997`) that means "the level's own start point". (There's also an unused `y = -99998` marker for seeded random points on the nav mesh, from an earlier version.) Official clients can't tag, don't freeze and spawn in the void on the original levels, so Tag needs the modded client.
+- The Boomer fires Karlson's own rocket, so the flight, the drop and the knockback are exactly the game's. Damage to other players (90 direct, falling off over 6m) is worked out by the shooter's client where the rocket blows up, like all other damage. Other players see the rocket fly too: the shooter sends its start position, rotation, velocity, gravity and drag once (C2S 13 / S2C 33), and every client flies its own copy with the same physics. The copy is visual only (it can't push or hurt anyone) and disappears when it hits something or the shooter's explosion arrives. If the mod can't find the Boomer's rocket in your game files it says so in the console and falls back to an instant hitscan explosion.
+- The Race gamemode needs custom maps with `zones` data. It doesn't work on the built-in maps (that was already the case before these changes).
+
+## 5. Troubleshooting
+- **Open the console with `` ` ``.** Errors show up there, and the full log is `KarlsonMP.log` in the KarlsonMP folder.
+- **"Failed to apply Harmony patches"** means your game's `Assembly-CSharp.dll` was modified by something else. Reinstall Karlson.
+- **"`PlayerMovement.Jump not found`" / "`PlayerMovement.Look not found`"** in the console: the jump block or the aim sensitivity reduction couldn't hook into the game. The rest of the mod still works.
+- **A player looks shrunk and their camera is low:** their body got stuck at crouch size. The mod now fixes that by itself within a frame and writes `[Crouch] body was stuck crouched ... fixed it` to the console (once per session). If it still happens, send that console line.
+- **Stuck or weird after an update:** look at `update-log.txt` in the KarlsonMP folder. Deleting `KarlsonMP.dll` and starting again re-downloads it.
+- **Installer says it can't reach GitHub:** it needs internet to fetch the official KarlsonMP libraries. Check your connection, or do the [manual install](#manual-install-if-you-dont-want-to-run-a-script).
+- **Installer says Karlson is running (Windows):** close the game, Windows won't let anything replace DLLs the game has open.
+- **The mod went back to the official version by itself:** you didn't replace `Preloader.dll`, so the official auto-updater overwrote your files. Redo [Step 2](#step-2-copy-the-modded-files-over-it).
+- **Players can't connect to your server:** check that UDP (not TCP) `11337` is open and forwarded, and that they typed `ip:port`.
+- **Hotbar layout is messed up / a gun is missing from the hotbar:** press `U` and fix it, or delete `hotbar.txt` in the KarlsonMP folder to go back to the server's default (first 5 guns).
+- **`!admin` doesn't work:** make sure `adminpass` exists next to the server and has no trailing newline.
+
+## Credits
+- KarlsonMP reborn: devilExE, models by nonagon ([karlsonmodding/KarlsonMP](https://github.com/karlsonmodding/KarlsonMP), MIT license)
+- Loadson: [karlsonmodding/Loadson](https://github.com/karlsonmodding/Loadson)
+- Riptide networking: [RiptideKMP fork](https://github.com/devilExE3/RiptideKMP)
+- Karlson by Dani

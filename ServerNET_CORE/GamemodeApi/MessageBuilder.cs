@@ -381,6 +381,24 @@ namespace ServerKMP.GamemodeApi
                 RiptideMessage.Add(color);
             }
         }
+        public class MessageFreeze : MessageBase_S2C
+        {
+            /// <summary>Freeze the player's movement for this many seconds (they can still look around). 0 unfreezes.</summary>
+            public MessageFreeze(float seconds)
+            {
+                RiptideMessage = Message.Create(MessageSendMode.Reliable, Packet_S2C.freeze);
+                RiptideMessage.Add(Math.Max(0f, seconds));
+            }
+        }
+        public class MessageNametagColor : MessageBase_S2C
+        {
+            /// <summary>Color a player's nametag on everyone's screen. color is a hex like "#ff3333", "" goes back to default.</summary>
+            public MessageNametagColor(ushort who, string color)
+            {
+                RiptideMessage = Message.Create(MessageSendMode.Reliable, Packet_S2C.nametagColor);
+                RiptideMessage.Add(who).Add(color ?? "");
+            }
+        }
         public class MessageShowNametags : MessageBase_S2C
         {
             public MessageShowNametags(bool show)
@@ -432,6 +450,41 @@ namespace ServerKMP.GamemodeApi
                 RiptideMessage = Message.Create(MessageSendMode.Reliable, Packet_S2C.weapons);
                 RiptideMessage.Add(false)
                     .Add(model).Add(localScale).Add(meshRotation).Add(gunTip).Add(viewOffset).Add(soundName).Add(recoil).Add(attackSpeed).Add(magazine).Add(bulletCount).Add(spread).Add(cooldown).Add(boostRecoil).Add(maxDamage).Add(damageDropoff).Add(damageScaleByDist);
+            }
+            /// <summary>
+            /// Give weapon to player, with aiming (right click) settings and a custom name.
+            /// Extra fields are appended at the end, so older clients just ignore them.
+            /// Pass Vector3.zero as localScale to use the model's own scale and gun tip (for the default Karlson guns).
+            /// </summary>
+            /// <param name="aimFov">camera FOV while aiming (0 = client default)</param>
+            /// <param name="aimSpreadMul">spread multiplier while aiming (0 = perfect accuracy, 1 = same as hipfire)</param>
+            /// <param name="displayName">name shown in the hotbar and kill feed ("" = derived from model)</param>
+            public MessageGiveTakeWeapon(string model, Vector3 localScale, Vector3 meshRotation, Vector3 gunTip, Vector3 viewOffset, string soundName, float recoil, float attackSpeed, int magazine, int bulletCount, float spread, float cooldown, float boostRecoil, float maxDamage, float damageDropoff, float damageScaleByDist, float aimFov, float aimSpreadMul, string displayName)
+                : this(model, localScale, meshRotation, gunTip, viewOffset, soundName, recoil, attackSpeed, magazine, bulletCount, spread, cooldown, boostRecoil, maxDamage, damageDropoff, damageScaleByDist)
+            {
+                RiptideMessage!.Add(aimFov).Add(aimSpreadMul).Add(displayName);
+            }
+            /// <summary>
+            /// Give weapon to player, with aiming settings, a custom name and a weapon kind.
+            /// Again appended at the end, older clients ignore it.
+            /// </summary>
+            /// <param name="kind">"gun" (normal hitscan), "explosive" (boomer: explodes where it hits) or "grapple" (the real Karlson grappler, most stats are ignored)</param>
+            /// <param name="moveRecoil">degrees the view kicks up per shot while the shooter is moving or in the air (0 = none)</param>
+            /// <param name="blastRadius">explosion radius for "explosive" weapons (max 20)</param>
+            public MessageGiveTakeWeapon(string model, Vector3 localScale, Vector3 meshRotation, Vector3 gunTip, Vector3 viewOffset, string soundName, float recoil, float attackSpeed, int magazine, int bulletCount, float spread, float cooldown, float boostRecoil, float maxDamage, float damageDropoff, float damageScaleByDist, float aimFov, float aimSpreadMul, string displayName, string kind, float moveRecoil, float blastRadius)
+                : this(model, localScale, meshRotation, gunTip, viewOffset, soundName, recoil, attackSpeed, magazine, bulletCount, spread, cooldown, boostRecoil, maxDamage, damageDropoff, damageScaleByDist, aimFov, aimSpreadMul, displayName)
+            {
+                RiptideMessage!.Add(kind).Add(moveRecoil).Add(blastRadius);
+            }
+            /// <summary>
+            /// Same, plus how the gun sits in the player's hand as other players see it.
+            /// </summary>
+            /// <param name="handOffset">meters, in the holder's body directions: x = right (negative = left), y = up, z = forward (negative = back)</param>
+            /// <param name="handScale">size multiplier in the hand (1 = normal)</param>
+            public MessageGiveTakeWeapon(string model, Vector3 localScale, Vector3 meshRotation, Vector3 gunTip, Vector3 viewOffset, string soundName, float recoil, float attackSpeed, int magazine, int bulletCount, float spread, float cooldown, float boostRecoil, float maxDamage, float damageDropoff, float damageScaleByDist, float aimFov, float aimSpreadMul, string displayName, string kind, float moveRecoil, float blastRadius, Vector3 handOffset, float handScale)
+                : this(model, localScale, meshRotation, gunTip, viewOffset, soundName, recoil, attackSpeed, magazine, bulletCount, spread, cooldown, boostRecoil, maxDamage, damageDropoff, damageScaleByDist, aimFov, aimSpreadMul, displayName, kind, moveRecoil, blastRadius)
+            {
+                RiptideMessage!.Add(handOffset).Add(handScale);
             }
         }
         public class MessageCollisions : MessageBase_S2C
@@ -559,6 +612,24 @@ namespace ServerKMP.GamemodeApi
                 /// Enable damage logging on the client
                 /// </summary>
                 public const string ShowDamage = "ShowDamage";
+                /// <summary>
+                /// Allow crouching / sliding ("1" / "0")
+                /// </summary>
+                public const string AllowSlide = "AllowSlide";
+                /// <summary>
+                /// Allow jumping ("1" / "0")
+                /// </summary>
+                public const string AllowJump = "AllowJump";
+                /// <summary>
+                /// Tag gamemode on the client ("1" / "0"): left click tags a player within 3.5m, F toggles ready
+                /// </summary>
+                public const string TagMode = "TagMode";
+                /// <summary>Tag: how far you can tag, meters from the camera (float, invariant culture)</summary>
+                public const string TagReach = "TagReach";
+                /// <summary>Tag: hitbox size multiplier for other players (float, invariant culture)</summary>
+                public const string TagHitbox = "TagHitbox";
+                /// <summary>Tag: comma separated ids of players to show through walls ("" = none)</summary>
+                public const string TagXRay = "TagXRay";
             }
 
             List<(string, string)> rules;
@@ -619,6 +690,14 @@ namespace ServerKMP.GamemodeApi
                 grounded = riptideMessage.GetBool();
             }
         }
+        public class MessageTag : MessageBase_C2S
+        {
+            public ushort victim;
+            public MessageTag(ushort fromId, Message riptideMessage) : base(fromId, Packet_C2S.tag)
+            {
+                victim = riptideMessage.GetUShort();
+            }
+        }
         public class MessageRequestScene : MessageBase_C2S
         {
             public MessageRequestScene(ushort fromId, Message riptideMessage) : base(fromId, Packet_C2S.requestScene) { }
@@ -638,11 +717,22 @@ namespace ServerKMP.GamemodeApi
         {
             public ushort victim;
             public int damage;
+            /// <summary>Display name of the weapon that dealt the damage. Empty for suicides or old clients.</summary>
+            public string weapon = "";
 
             public MessageDamage(ushort fromId, Message riptideMessage) : base(fromId, Packet_C2S.damage)
             {
                 victim = riptideMessage.GetUShort();
                 damage = riptideMessage.GetInt();
+                // optional field, older clients don't send it
+                if (riptideMessage.UnreadBits > 0)
+                {
+                    try { weapon = riptideMessage.GetString(); }
+                    catch { weapon = ""; }
+                }
+                // sanitize: no rich text, keep it short
+                weapon = (weapon ?? "").Replace("<", "").Replace(">", "");
+                if (weapon.Length > 24) weapon = weapon.Substring(0, 24);
             }
         }
         public class MessageChat : MessageBase_C2S

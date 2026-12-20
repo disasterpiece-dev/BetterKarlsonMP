@@ -33,6 +33,7 @@ namespace FFA
                 return;
             }
             GamemodeEntry.players.Add(handshake.fromId, new Player(handshake.fromId, handshake.username));
+            if (Admins.IsAdmin(handshake.fromId)) GamemodeEntry.players[handshake.fromId].EnableAdmin(); // stays admin when the gamemode changes
 
             // send playerjoin to all except client
             new MessageServerToClient.MessagePlayerJoinLeave(handshake.fromId, handshake.username).SendToAll(handshake.fromId);
@@ -87,13 +88,19 @@ namespace FFA
             { // victim died
                 if (damage.fromId != damage.victim)
                 { // if not suicide
-                    GamemodeEntry.players[damage.fromId].kills++;
-                    GamemodeEntry.players[damage.fromId].score++;
+                    var killer = GamemodeEntry.players[damage.fromId];
+                    killer.kills++;
+                    killer.score++;
+                    // reward: full heal on kill (only if the killer is still alive, ping race conditions)
+                    if (killer.hp > 0 && killer.spectating == 0 && !killer.respawnTaskActive)
+                        killer.SetHP(100);
                 }
                 GamemodeEntry.players[damage.victim].deaths++;
                 GamemodeEntry.players[damage.victim].score--;
                 GamemodeEntry.UpdateScoreboard();
-                string kfMessage = $"{GamemodeEntry.players[damage.fromId].username} killed {GamemodeEntry.players[damage.victim].username}";
+                string kfMessage = string.IsNullOrEmpty(damage.weapon)
+                    ? $"{GamemodeEntry.players[damage.fromId].username} killed {GamemodeEntry.players[damage.victim].username}"
+                    : $"{GamemodeEntry.players[damage.fromId].username} <color=yellow>[{damage.weapon}]</color> {GamemodeEntry.players[damage.victim].username}";
                 if (damage.fromId == damage.victim)
                     kfMessage = $"{GamemodeEntry.players[damage.fromId].username} commited suicide";
                 new MessageServerToClient.MessageKillFeed(kfMessage).SendToAll();
@@ -161,12 +168,22 @@ namespace FFA
                     else
                         GamemodeManager.LoadGamemode(args[1]);
                 }
-                if (args[0] == "!kick")
+                // !kick !ban !unban !bans !timeout !untimeout !slide !jump !players
+                // (handled by the server core so the console has the same commands)
+                if (args[0].Length > 1 && Moderation.CommandNames.Contains(args[0].Substring(1).ToLower()))
                 {
-                    if (args.Length != 2)
-                        new MessageServerToClient.MessageChatMessage("Usage: !kick <id>").Send(chat.fromId);
-                    else
-                        NetManager.KickClient(ushort.Parse(args[1]), "Kicked by admin " + GamemodeEntry.players[chat.fromId].username);
+                    var modArgs = (string[])args.Clone();
+                    modArgs[0] = modArgs[0].Substring(1);
+                    string adminName = NetworkManager.usernameDatabase[chat.fromId];
+                    string? reply = Moderation.HandleCommand(modArgs, adminName);
+                    if (reply != null)
+                        new MessageServerToClient.MessageChatMessage("<color=#aaaaaa>" + reply.Replace("<", "<<i></i>") + "</color>").Send(chat.fromId);
+                    return;
+                }
+                if (args[0] == "!help")
+                {
+                    new MessageServerToClient.MessageChatMessage("<color=#aaaaaa>Admin: !map !gamemode !o !kick <id|name> [reason] !ban <id|name|ip> [reason] !unban <name|ip> !bans !timeout <id|name> <30s|5m|1h> !untimeout <id|name> !slide on|off !jump on|off !players, plus every server console command (!cmds)</color>").Send(chat.fromId);
+                    return;
                 }
                 if (args[0] == "!o")
                 {
@@ -175,6 +192,8 @@ namespace FFA
                     else
                         new MessageServerToClient.MessageChatMessage(GamemodeEntry.players[chat.fromId].username + " has an announcment:\n<size=25><color=red>(!)</color> " + chat.message.Substring(3) + "</size>").SendToAll();
                 }
+                // anything else the server console knows (!maps, !cmds, !op, ...)
+                Admins.RunFromChat(chat.fromId, args, "map", "gamemode");
                 return;
             }
 

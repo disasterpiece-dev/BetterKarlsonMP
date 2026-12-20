@@ -14,5 +14,13 @@ namespace ServerKMP.GamemodeApi
         public virtual void OnStop() { }
         public virtual void ServerTick() { }
         public virtual void OnMapChange() { }
+        /// <summary>
+        /// A server console command the core doesn't know. Return true if the gamemode handled it.
+        /// </summary>
+        public virtual bool OnConsoleCommand(string[] args) => false;
+        /// <summary>Extra console commands to show in 'cmds'.</summary>
+        public virtual IEnumerable<string> ConsoleCommands => Array.Empty<string>();
+        /// <summary>The console made someone admin ('op') or took it away ('deop'). Give/take the gamemode's admin rights.</summary>
+        public virtual void OnAdminChanged(ushort id, bool admin) { }
     }
 }

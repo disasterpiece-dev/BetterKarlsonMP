@@ -16,11 +16,34 @@ namespace ServerKMP
             defaultMaps.Add(new Map("1Sandbox0", new Dictionary<string, List<(string, Vector3, Vector3, Vector3)>> {
                 { "spawn", new List<(string, Vector3, Vector3, Vector3)>() { ("spawn", new Vector3(0f, 0f, -50f), Vector3.zero, Vector3.zero) }
                 } }, true, true));
+            // the rest of the original Karlson levels. we don't know good spawn points for these server-side,
+            // so they use the AutoSpawn marker: the client picks a spot itself (level start or where an enemy stood)
+            foreach (var level in new[] { "0Tutorial", "2Sandbox1", "3Sandbox2", "4Escape0", "5Escape1", "6Escape2", "7Escape3", "8Sky0", "9Sky1", "10Sky2" })
+                defaultMaps.Add(new Map(level, new Dictionary<string, List<(string, Vector3, Vector3, Vector3)>> {
+                    { "spawn", new List<(string, Vector3, Vector3, Vector3)>() { ("spawn", AutoSpawn, Vector3.zero, Vector3.zero) } }
+                }, true, true));
             Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory(), "Maps"));
             currentMap = defaultMaps[0];
         }
 
         public static Map? currentMap = null;
+
+        /// <summary>
+        /// Spawn position marker meaning "let the client choose a spawn point in the level".
+        /// Send it in MessageRespawn like any other position.
+        /// </summary>
+        public static readonly Vector3 AutoSpawn = new Vector3(0f, -99999f, 0f);
+
+        /// <summary>
+        /// Like AutoSpawn, but every client builds the same list of random points on the level (from the seed)
+        /// and takes point number [index]. Give players different indexes to spread them out.
+        /// </summary>
+        public static Vector3 SharedRandomSpawn(int seed, int index) => new Vector3(seed % 1000000, -99998f, index);
+
+        /// <summary>
+        /// Original levels: spawn where the vanilla game puts you at the start of the level (the client remembers it when the level loads).
+        /// </summary>
+        public static readonly Vector3 LevelStartSpawn = new Vector3(0f, -99997f, 0f);
 
         public static void LoadMap(string mapName)
         {
