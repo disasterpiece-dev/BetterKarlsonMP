@@ -428,6 +428,13 @@ namespace KarlsonMP
         public static void Chat(Message message)
         {
             string msg = message.GetString();
+            // reply to a command typed in the console (` key): goes to the console, not the chat
+            if (msg.Length > 0 && msg[0] == KMP_Console.RemoteMarker)
+            {
+                foreach (var line in msg.Substring(1).Split('\n'))
+                    KMP_Console.Log("<color=#ffb070>" + line + "</color>", true);
+                return;
+            }
             PlaytimeLogic.AddChat(msg);
         }
 
@@ -718,6 +725,12 @@ namespace KarlsonMP
                         break;
                     case "Inventory":
                         MovementRules.SetAllowInventory(value != "0");
+                        break;
+                    case "RemoteConsole":
+                        KMP_Console.RemoteAvailable = value == "1";
+                        break;
+                    case "ClearChat":
+                        PlaytimeLogic.ClearChat();
                         break;
                     case "TagReach":
                         if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float reach))

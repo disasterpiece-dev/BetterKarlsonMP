@@ -79,6 +79,13 @@ namespace KarlsonMP
             {
                 PlaytimeLogic.ClearChat();
             });
+            KMP_Console.commands.Add("sv", (args) =>
+            {
+                // force a line to the server, even if it has the same name as one of ours (sv exit, sv cmds)
+                if (args.Length <= 1) { KMP_Console.Log("sv <server command> - run a server command (admins), the reply shows up here", true); return; }
+                if (!KMP_Console.SendRemote(string.Join(" ", args.Skip(1))))
+                    KMP_Console.Log("<color=red>Not connected to a server.</color>", true);
+            });
             KMP_Console.commands.Add("say", (args) =>
             {
                 if (args.Length <= 1)
@@ -183,6 +190,7 @@ namespace KarlsonMP
                 KMP_Console.Log("List of commands:", true);
                 foreach (var c in KMP_Console.commands)
                     KMP_Console.Log(c.Key, true);
+                KMP_Console.Log("Anything else goes to the server (admin commands like kick, ban, give, loadout, votes, clearchat...). <color=yellow>sv cmds</color> lists them.", true);
             });
 
             Hook_Managers_Start.Run();

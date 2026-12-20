@@ -472,6 +472,7 @@ namespace KarlsonMP
             SetAllowSlide(true);
             AllowJump = true;
             AllowInventory = true;
+            KMP_Console.RemoteAvailable = false;
         }
 
         public static void SetAllowInventory(bool allow)

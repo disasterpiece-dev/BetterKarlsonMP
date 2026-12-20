@@ -73,6 +73,26 @@ namespace KarlsonMP
         public static Dictionary<string, Action<string[]>> commands = new Dictionary<string, Action<string[]>>();
         public static Dictionary<string, ConVar> convars = new Dictionary<string, ConVar>();
         public static Dictionary<string, string> binds = new Dictionary<string, string>();
+        /// <summary>Chat messages starting with this are console lines for / from the server (admin commands without chat spam).</summary>
+        public const char RemoteMarker = '\u0001';
+        /// <summary>The server we're on runs console lines it gets from us (gamerule RemoteConsole).</summary>
+        public static bool RemoteAvailable;
+
+        /// <summary>Send a line to the server's console handling (same as typing it in chat with ! in front, but the reply comes back here).</summary>
+        public static bool SendRemote(string line)
+        {
+            line = line.Trim();
+            if (line.Length == 0) return true;
+            if (NetworkManager.client == null || !NetworkManager.client.IsConnected) return false;
+            if (!RemoteAvailable)
+            {
+                Log("<color=red>This server doesn't take commands from the console.</color> Type them in chat with ! in front.", true);
+                return true;
+            }
+            ClientSend.ChatMessage(RemoteMarker + line);
+            return true;
+        }
+
         public static void _processCommand(string commandString)
         {
             Log(commandString, true);
@@ -82,8 +102,10 @@ namespace KarlsonMP
                 commands[label](args);
             else if (convars.ContainsKey(label))
                 convars[label].Exec(args);
+            else if (label.Length > 0 && SendRemote(commandString.TrimStart('!', '/')))
+                return; // not ours: ask the server (admin commands, votes, ...)
             else
-                Log("<color=red>Unknwon command</color> " + label + ". Try running <color=yellow>cmds</color> for a list of commands.", true);
+                Log("<color=red>Unknown command</color> " + label + ". Try running <color=yellow>cmds</color> for a list of commands.", true);
         }
 
         public static void OnUpdate()

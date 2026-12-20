@@ -88,6 +88,12 @@ namespace ServerKMP.GamemodeApi
             public Message? RiptideMessage;
             public MessageBase_S2C Send(ushort client)
             {
+                // a reply to a command typed in the in-game console goes back to the console, not the chat
+                if (this is MessageServerToClient.MessageChatMessage chat && RemoteConsole.TryCapture(client, chat.Text))
+                {
+                    RiptideMessage?.Release();
+                    return this;
+                }
                 NetworkManager.server!.Send(RiptideMessage, client);
                 return this;
             }
@@ -290,8 +296,10 @@ namespace ServerKMP.GamemodeApi
         }
         public class MessageChatMessage : MessageBase_S2C
         {
+            public readonly string Text;
             public MessageChatMessage(string message)
             {
+                Text = message;
                 RiptideMessage = Message.Create(MessageSendMode.Reliable, Packet_S2C.chat);
                 RiptideMessage.Add(message);
             }
@@ -621,6 +629,8 @@ namespace ServerKMP.GamemodeApi
                 /// </summary>
                 public const string AllowJump = "AllowJump";
                 public const string Inventory = "Inventory";
+                public const string RemoteConsole = "RemoteConsole";
+                public const string ClearChat = "ClearChat";
                 /// <summary>
                 /// Tag gamemode on the client ("1" / "0"): left click tags a player within 3.5m, F toggles ready
                 /// </summary>

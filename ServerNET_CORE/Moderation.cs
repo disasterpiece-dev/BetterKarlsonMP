@@ -216,7 +216,18 @@ namespace ServerKMP
                 .AddRule(MessageServerToClient.MessageGamerules.Rules.AllowSlide, Config.ALLOW_SLIDE ? "1" : "0")
                 .AddRule(MessageServerToClient.MessageGamerules.Rules.AllowJump, Config.ALLOW_JUMP ? "1" : "0")
                 .AddRule(MessageServerToClient.MessageGamerules.Rules.Inventory, Config.ALLOW_INVENTORY ? "1" : "0")
+                .AddRule(MessageServerToClient.MessageGamerules.Rules.RemoteConsole, "1") // admin commands work from the ` console
                 .Compile();
+
+        /// <summary>Wipes the chat of every modded client.</summary>
+        public static string ClearChat(string by)
+        {
+            new MessageServerToClient.MessageGamerules()
+                .AddRule(MessageServerToClient.MessageGamerules.Rules.ClearChat, DateTime.Now.Ticks.ToString())
+                .Compile().SendToAll();
+            Console.WriteLine($"[MODERATION] {by} cleared the chat");
+            return "Chat cleared for everyone.";
+        }
 
         public static string SetInventory(bool allow)
         {
@@ -316,6 +327,8 @@ namespace ServerKMP
                     if (args.Length != 2 || ParseOnOff(args[1]) == null) return $"Usage: jump <on|off> (currently {(Config.ALLOW_JUMP ? "on" : "off")})";
                     return SetJump(ParseOnOff(args[1])!.Value);
                 }
+                case "clearchat":
+                    return ClearChat(by);
                 case "inventory":
                 {
                     if (args.Length != 2 || ParseOnOff(args[1]) == null) return $"Usage: inventory <on|off> (currently {(Config.ALLOW_INVENTORY ? "on" : "off")}) - lets players open the U menu to change their hotbar";
@@ -334,6 +347,6 @@ namespace ServerKMP
             return null;
         }
 
-        public static readonly string[] CommandNames = { "kick", "ban", "unban", "bans", "timeout", "mute", "untimeout", "unmute", "slide", "jump", "inventory", "players" };
+        public static readonly string[] CommandNames = { "kick", "ban", "unban", "bans", "timeout", "mute", "untimeout", "unmute", "slide", "jump", "inventory", "clearchat", "players" };
     }
 }

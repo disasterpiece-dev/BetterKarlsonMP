@@ -316,6 +316,16 @@ namespace ServerKMP
         public static void Chat(ushort from, Message message)
         {
             var chat = new MessageClientToServer.MessageChat(from, message);
+            // a line typed in the modded client's console (` key): run it like a !command, replies go back to the console
+            if (chat.message.Length > 0 && chat.message[0] == RemoteConsole.Marker)
+            {
+                RemoteConsole.Run(chat, c =>
+                {
+                    if (Votes.HandleChat(from, c.message)) return;
+                    GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.ProcessMessage(c));
+                });
+                return;
+            }
             // chat timeout: block normal messages, but still let commands (like !admin) through
             int timeoutLeft = Moderation.TimeoutLeft(from);
             if (timeoutLeft > 0 && !chat.message.StartsWith("!"))
