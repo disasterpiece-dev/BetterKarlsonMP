@@ -42,42 +42,64 @@ namespace KarlsonMP
         public static void OnGUI()
         {
             if (!scoreboardOpened) return;
-            if (hAlign == null)
+            float U(float v) => KmpUI.U(v);
+
+            // rows with id == ushort.MaxValue are info lines from the server (server name, map), not players
+            var info = entries.Where(e => e.id == ushort.MaxValue).ToList();
+            var rows = entries.Where(e => e.id != ushort.MaxValue).ToList();
+            bool showK = rows.Any(e => e.kills != int.MinValue), showD = rows.Any(e => e.deaths != int.MinValue), showS = rows.Any(e => e.score != int.MinValue);
+            ushort me = NetworkManager.client != null ? NetworkManager.client.Id : (ushort)0;
+
+            float width = U(680), rowH = U(36), headH = U(64), colH = U(30);
+            float height = headH + colH + Math.Max(1, rows.Count) * rowH + U(8) + info.Count * U(26) + U(12);
+            float x = (Screen.width - width) / 2f, y = Mathf.Max(U(60), Screen.height * 0.12f);
+            Rect box = new Rect(x, y, width, height);
+            KmpUI.Box(box, KmpUI.Panel, KmpUI.Line);
+            KmpUI.Rect(new Rect(x, y, width, U(3)), KmpUI.Accent);
+
+            float pad = U(20);
+            GUI.Label(new Rect(x + pad, y + U(3), width, headH - U(3)), "PLAYERS", new GUIStyle(KmpUI.Title) { fontSize = KmpUI.F(24) });
+            GUI.Label(new Rect(x + pad, y + U(3), width - 2 * pad, headH - U(3)), $"{rows.Count} online", new GUIStyle(KmpUI.Small) { alignment = TextAnchor.MiddleRight });
+            y += headH;
+
+            // columns, right to left
+            float cw = U(80);
+            float sX = x + width - pad - cw, dX = sX - (showS ? cw : 0), kX = dX - (showD ? cw : 0);
+            var colStyle = new GUIStyle(KmpUI.Hint) { fontStyle = FontStyle.Bold };
+            var colRight = new GUIStyle(colStyle) { alignment = TextAnchor.MiddleRight };
+            KmpUI.Rect(new Rect(x, y, width, colH), new Color(0f, 0f, 0f, 0.35f));
+            GUI.Label(new Rect(x + pad, y, U(50), colH), "ID", colStyle);
+            GUI.Label(new Rect(x + pad + U(56), y, U(200), colH), "NAME", colStyle);
+            if (showS) GUI.Label(new Rect(sX, y, cw, colH), "SCORE", colRight);
+            if (showD) GUI.Label(new Rect(dX, y, cw, colH), "DEATHS", colRight);
+            if (showK) GUI.Label(new Rect(kX, y, cw, colH), "KILLS", colRight);
+            y += colH;
+
+            var cell = new GUIStyle(KmpUI.Body);
+            var cellR = new GUIStyle(KmpUI.RightBold);
+            var idStyle = new GUIStyle(KmpUI.Small);
+            int i = 0;
+            foreach (var score in rows)
             {
-                hAlign = new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.MiddleLeft
-                };
+                Rect r = new Rect(x, y, width, rowH);
+                bool mine = score.id == me;
+                KmpUI.Rect(r, mine ? KmpUI.RowSelected : (i % 2 == 0 ? new Color(1f, 1f, 1f, 0.03f) : new Color(0f, 0f, 0f, 0f)));
+                if (mine) KmpUI.Rect(new Rect(x, y, U(4), rowH), KmpUI.Accent);
+                GUI.Label(new Rect(x + pad, y, U(50), rowH), score.id.ToString(), idStyle);
+                cell.fontStyle = mine ? FontStyle.Bold : FontStyle.Normal;
+                GUI.Label(new Rect(x + pad + U(56), y, kX - x - pad - U(60), rowH), score.name, cell);
+                if (showS && score.score != int.MinValue) GUI.Label(new Rect(sX, y, cw, rowH), score.score.ToString(), cellR);
+                if (showD && score.deaths != int.MinValue) GUI.Label(new Rect(dX, y, cw, rowH), score.deaths.ToString(), cellR);
+                if (showK && score.kills != int.MinValue) GUI.Label(new Rect(kX, y, cw, rowH), score.kills.ToString(), cellR);
+                y += rowH;
+                i++;
             }
-            // scoreboard header
-            float width = 500f, basex = (Screen.width - width) / 2f, basey = 100f;
-            GUI.DrawTexture(new Rect(basex, basey, width, 30f), _blackTx);
-            GUI.Label(new Rect(basex + 5f, basey, 50f, 30f), "ID", hAlign);
-            GUI.Label(new Rect(basex + 60f, basey, 300f, 30f), "Username", hAlign);
-            GUI.Label(new Rect(basex + 350f, basey, 100f, 30f), "Kills", hAlign);
-            GUI.Label(new Rect(basex + 400f, basey, 100f, 30f), "Deaths", hAlign);
-            GUI.Label(new Rect(basex + 450f, basey, 100f, 30f), "Score", hAlign);
-            float yOff = 30f;
-            bool alt = true;
-            foreach (var score in entries)
+            if (rows.Count == 0) y += rowH;
+            y += U(8);
+            foreach (var line in info)
             {
-                if (alt)
-                    GUI.DrawTexture(new Rect(basex, basey + yOff, width, 30f), _grayTx);
-                else
-                    GUI.DrawTexture(new Rect(basex, basey + yOff, width, 30f), _blackTx);
-                alt = !alt;
-                if (score.id != ushort.MaxValue)
-                {
-                    GUI.Label(new Rect(basex + 5f, basey + yOff, 50f, 30f), score.id.ToString(), hAlign);
-                    if (score.kills != int.MinValue)
-                        GUI.Label(new Rect(basex + 350f, basey + yOff, 100f, 30f), score.kills.ToString(), hAlign);
-                    if (score.deaths != int.MinValue)
-                        GUI.Label(new Rect(basex + 400f, basey + yOff, 100f, 30f), score.deaths.ToString(), hAlign);
-                    if (score.score != int.MinValue)
-                        GUI.Label(new Rect(basex + 450f, basey + yOff, 100f, 30f), score.score.ToString(), hAlign);
-                }
-                GUI.Label(new Rect(basex + 60f, basey + yOff, 300f, 30f), score.name, hAlign);
-                yOff += 30f;
+                GUI.Label(new Rect(x + pad, y, width - 2 * pad, U(26)), line.name, new GUIStyle(KmpUI.Small) { alignment = TextAnchor.MiddleCenter });
+                y += U(26);
             }
         }
 

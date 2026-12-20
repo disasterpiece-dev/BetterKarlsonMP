@@ -23,35 +23,35 @@ namespace KarlsonMP
         private static readonly List<_feedItem> feed = new List<_feedItem>();
         private static readonly List<_feedItem> damageReport = new List<_feedItem>();
 
-        private static bool init = false;
-        private static GUIStyle center;
-
         public static void _draw()
         {
-            if (!init)
-            {
-                init = true;
-                center = new GUIStyle();
-                center.alignment = TextAnchor.MiddleCenter;
-                center.normal.textColor = Color.white;
-            }
-            int offY = 0;
+            float U(float v) => KmpUI.U(v);
+            var style = new GUIStyle(KmpUI.Body) { alignment = TextAnchor.MiddleRight, fontSize = KmpUI.F(14) };
+            float w = U(340), h = U(34), gap = U(4), right = Screen.width - U(20), top = U(20);
+            float offY = 0;
             foreach (var item in pin != null ? feed.Prepend(pin) : feed)
             {
                 if (item.state < 25) SetGUIOpacity(item.state / 25f);
                 else if (item.state > 125) SetGUIOpacity((150 - item.state) / 25f);
                 else SetGUIOpacity(1f);
-                GUI.Box(new Rect(Screen.width - 285, 5 + offY, 280, 40), "");
-                GUI.Label(new Rect(Screen.width - 285, 5 + offY, 280, 40), item.text, center);
-                offY += 45;
+                // fit the box to the text, at least w wide
+                float tw = Mathf.Max(w, style.CalcSize(new GUIContent(item.text)).x + U(32));
+                Rect r = new Rect(right - tw, top + offY, tw, h);
+                KmpUI.Rect(r, KmpUI.PanelSoft);
+                KmpUI.Rect(new Rect(r.xMax - U(3), r.y, U(3), h), item == pin ? KmpUI.Warn : KmpUI.Accent);
+                GUI.Label(new Rect(r.x + U(12), r.y, tw - U(24), h), item.text, style);
+                offY += h + gap;
             }
             offY = 0;
+            var dmg = new GUIStyle(KmpUI.BodyBold) { fontSize = KmpUI.F(24) };
             foreach (var item in damageReport)
             {
                 if (item.state > 50) SetGUIOpacity((70 - item.state) / 20f);
                 else SetGUIOpacity(1f);
-                GUI.Label(new Rect(Screen.width / 2 + 10f, Screen.height / 2 + offY, 100f, 45f), "<size=25>" + item.text + "</size>");
-                offY += 30;
+                // drifts up a little as it fades
+                float rise = item.state * KmpUI.U(0.4f);
+                KmpUI.Shadowed(new Rect(Screen.width / 2 + U(14), Screen.height / 2 + offY - rise, U(120), U(36)), item.text, dmg);
+                offY += U(28);
             }
             SetGUIOpacity(1f);
         }

@@ -120,7 +120,7 @@ namespace KarlsonMP
         GUIStyle vAlign = null, listBtn;
 
         int tab = 0;
-        string[] toolbar = new string[] { "Favorites", "Recent", "Internet" };
+        string[] toolbar = new string[] { "Favorites", "Recent", "Public" };
         string selectedServer = "";
         Vector2 scrollPos = new Vector2(0, 0);
         bool addServer = false;
@@ -186,122 +186,215 @@ namespace KarlsonMP
             QueryClient = null;
         }
 
+        string[] emptyText = new string[] {
+            "No favorites yet. Click <b>+ ADD SERVER</b> and enter an IP.",
+            "Servers you join show up here.",
+            "There's no public server list yet. Ask whoever hosts for their IP and add it to your favorites.",
+        };
+
+        // what a row shows, worked out from the ping result
+        void Describe(string addr, out string title, out string sub, out string status, out Color statusColor, out string players)
+        {
+            title = addr; sub = addr; players = "";
+            if (!ServerQueryCache.TryGetValue(addr, out var q))
+            {
+                status = "PINGING"; statusColor = KmpUI.Warn;
+                return;
+            }
+            if (q.Item4 == ulong.MaxValue)
+            {
+                status = "OFFLINE"; statusColor = KmpUI.Bad;
+                return;
+            }
+            string motd = q.Item1 ?? "";
+            int nl = motd.IndexOf('\n');
+            title = nl >= 0 ? motd.Substring(0, nl) : motd;
+            if (title.Trim().Length == 0) title = addr;
+            if (nl >= 0) sub = addr + "   <color=#5c5c66>|</color>   " + motd.Substring(nl + 1);
+            players = q.Item3 > 0 ? $"{q.Item2} <color=#5c5c66>/</color> {q.Item3}" : "";
+            if (q.Item4 < NetworkManager.ProtocolVersion) { status = "OLD SERVER"; statusColor = KmpUI.Bad; }
+            else if (q.Item4 > NetworkManager.ProtocolVersion) { status = "OLD CLIENT"; statusColor = KmpUI.Bad; }
+            else { status = "ONLINE"; statusColor = KmpUI.Good; }
+        }
+
         public void OnGUI()
         {
-            if (vAlign == null)
-            {
-                vAlign = new GUIStyle(GUI.skin.label);
-                vAlign.alignment = TextAnchor.MiddleLeft;
+            KmpUI.Begin();
+            float W = Screen.width, H = Screen.height;
+            float U(float v) => KmpUI.U(v);
+            Event e = Event.current;
 
-                listBtn = new GUIStyle(GUI.skin.button);
-                listBtn.normal.background = Texture2D.blackTexture;
-                listBtn.hover.background = Texture2D.blackTexture;
-                listBtn.active.background = Texture2D.blackTexture;
+            // keyboard: Esc closes the popup, Enter connects / adds
+            if (e.type == EventType.KeyDown)
+            {
+                if (addServer && e.keyCode == KeyCode.Escape) { addServer = false; e.Use(); }
+                else if (addServer && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)) { AddServerConfirm(); e.Use(); }
+                else if (!addServer && selectedServer != "" && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && GUIUtility.keyboardControl == 0)
+                { Connect(selectedServer); e.Use(); return; }
             }
-            GUI.DrawTextureWithTexCoords(new Rect(0, 0, Screen.width, Screen.height), grayTx, new Rect(0, 0, 1, 1));
-            GUI.DrawTextureWithTexCoords(new Rect(0, 0, Screen.width, 30), blackTx, new Rect(0, 0, 1, 1));
-            tab = GUI.Toolbar(new Rect(5, 5, 350, 20), tab, toolbar);
-            GUI.Label(new Rect(360, 5, 100, 20), "Username");
-            userName = GUI.TextField(new Rect(425, 5, 150, 20), userName);
-            if (GUI.Button(new Rect(Screen.width - 75, 5, 70, 20), "Exit")) Application.Quit();
+
+            KmpUI.Rect(new Rect(0, 0, W, H), KmpUI.Bg);
+            GUI.enabled = !addServer;
+
+            // ---- header ----
+            float headH = U(64), side = U(28);
+            KmpUI.Rect(new Rect(0, 0, W, headH), KmpUI.Hex("08080a"));
+            KmpUI.Rect(new Rect(0, headH - 1, W, 1), KmpUI.Line);
+            string logo = $"KARLSON<color={KmpUI.AccentHex}>MP</color>";
+            float logoW = KmpUI.Title.CalcSize(new GUIContent("KARLSONMP")).x;
+            GUI.Label(new Rect(side, 0, logoW + U(10), headH), logo, KmpUI.Title);
+            int newTab = KmpUI.Tabs(new Rect(side + logoW + U(40), 0, U(360), headH), tab, toolbar);
+            if (newTab != tab) { tab = newTab; selectedServer = ""; scrollPos = Vector2.zero; }
+
+            float bx = W - side - U(90);
+            if (KmpUI.Button(new Rect(bx, (headH - U(34)) / 2, U(90), U(34)), "EXIT")) Application.Quit();
+            float fieldW = U(220);
+            float fx = bx - U(24) - fieldW;
+            GUI.Label(new Rect(fx - U(90), 0, U(84), headH), "NAME", new GUIStyle(KmpUI.Small) { alignment = TextAnchor.MiddleRight, fontStyle = FontStyle.Bold });
+            userName = GUI.TextField(new Rect(fx, (headH - U(34)) / 2, fieldW, U(34)), userName ?? "", 32, KmpUI.Field);
+
+            // ---- column header + actions ----
+            float colY = headH, colH = U(52);
+            float listX = side, listW = W - side * 2;
+            float statusW = U(120), playersW = U(110);
+            float statusX = listX + listW - statusW - U(16);
+            float playersX = statusX - U(20) - playersW;
+            GUI.Label(new Rect(listX + U(20), colY, U(200), colH), "SERVER", KmpUI.Hint);
+            GUI.Label(new Rect(playersX, colY, playersW, colH), "PLAYERS", new GUIStyle(KmpUI.Hint) { alignment = TextAnchor.MiddleRight });
+            GUI.Label(new Rect(statusX, colY, statusW, colH), "STATUS", new GUIStyle(KmpUI.Hint) { alignment = TextAnchor.MiddleCenter });
+            float ax = listX + listW;
             if (tab == 0)
             {
-                if (GUI.Button(new Rect(Screen.width - 230, 5, 150, 20), "Add Server"))
+                ax -= U(150);
+                if (KmpUI.Button(new Rect(ax, colY + (colH - U(32)) / 2, U(150), U(32)), "+ ADD SERVER", true))
                 {
                     addServer = true;
                     sbAddr = "";
                 }
             }
-            if (addServer)
-                GUI.Window(2, new Rect(Screen.width / 2 - 150, Screen.height / 2 - 45, 300, 90), _ =>
-                {
-                    GUI.Label(new Rect(5, 20, 300, 20), "Enter server IP:");
-                    sbAddr = GUI.TextArea(new Rect(5, 40, 290, 20), sbAddr);
-                    if (sbAddr.Contains('\n') || GUI.Button(new Rect(10, 65, 135, 20), "Add Server"))
-                    {
-                        sbAddr = sbAddr.Replace("\n", "");
-                        if (!sbAddr.Contains(':'))
-                            sbAddr += ":11337";
-                        if (favorites.Contains(sbAddr))
-                            favorites.Remove(sbAddr); // move server to top of list
-                        favorites.Insert(0, sbAddr);
-                        addServer = false;
-                        SavePrefs();
-                    }
-                    if (GUI.Button(new Rect(155, 65, 135, 20), "Cancel"))
-                        addServer = false;
-                }, "Add server to favorites");
-            // draw server list
-            int serverCount = 0;
-            if (tab == 0)
-                serverCount = favorites.Count;
-            else if (tab == 1)
-                serverCount = recent.Count;
-            else if (tab == 2) // TODO: add server browser
-                serverCount = 0;
-            scrollPos = GUI.BeginScrollView(new Rect(0, 30, Screen.width, Screen.height - 150), scrollPos, new Rect(0, 0, Screen.width - 20, 50 * serverCount));
-            List<string> serverList;
-            if (tab == 0)
-                serverList = favorites;
-            else if (tab == 1)
-                serverList = recent;
-            else
-                serverList = null;
-            if (serverList == null)
-                GUI.Label(new Rect(5, 5, 500, 20), "Public Server Browser not implemented yet");
+            if (tab != 2)
+            {
+                ax -= U(110);
+                if (KmpUI.Button(new Rect(ax, colY + (colH - U(32)) / 2, U(100), U(32)), "REFRESH", false, QueryClient == null))
+                    ServerQueryCache.Clear();
+            }
+
+            // ---- server list ----
+            List<string> serverList = tab == 0 ? favorites : tab == 1 ? recent : null;
+            float footH = U(80);
+            float listY = colY + colH;
+            float listH = H - listY - footH - U(12);
+            float rowH = U(66), gap = U(4);
+            if (serverList == null || serverList.Count == 0)
+            {
+                var empty = new GUIStyle(KmpUI.Body) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+                empty.normal.textColor = KmpUI.TextDim;
+                GUI.Label(new Rect(listX + U(40), listY, listW - U(80), listH * 0.6f), emptyText[tab], empty);
+            }
             else
             {
-                bool altTx = false;
-                int i = 0;
-                foreach (var x in serverList)
+                float contentH = serverList.Count * (rowH + gap);
+                bool scroll = contentH > listH;
+                scrollPos = GUI.BeginScrollView(new Rect(listX, listY, listW, listH), scrollPos, new Rect(0, 0, listW - (scroll ? U(16) : 0), contentH));
+                float rw = listW - (scroll ? U(16) : 0);
+                float pX = playersX - listX, sX = statusX - listX - (scroll ? U(16) : 0);
+                pX -= scroll ? U(16) : 0;
+                string toConnect = null;
+                for (int i = 0; i < serverList.Count; i++)
                 {
-                    GUI.DrawTextureWithTexCoords(new Rect(0, 50 * i, Screen.width, 50), altTx ? listAlt : listTx, new Rect(0, 0, 1, 1));
-                    if (!ServerQueryCache.ContainsKey(x))
+                    string addr = serverList[i];
+                    if (!ServerQueryCache.ContainsKey(addr) && QueryServerAddr != addr) QueryServer(addr);
+                    Describe(addr, out string title, out string sub, out string status, out Color sc, out string players);
+
+                    Rect r = new Rect(0, i * (rowH + gap), rw, rowH);
+                    bool sel = selectedServer == addr;
+                    bool hover = GUI.enabled && KmpUI.Hover(r);
+                    KmpUI.Rect(r, sel ? KmpUI.RowSelected : hover ? KmpUI.RowHover : (i % 2 == 0 ? KmpUI.Row : KmpUI.RowAlt));
+                    if (sel) KmpUI.Rect(new Rect(r.x, r.y, U(4), r.height), KmpUI.Accent);
+
+                    float tx = r.x + U(20), tw = pX - U(30) - tx;
+                    GUI.Label(new Rect(tx, r.y + U(10), tw, U(26)), title, new GUIStyle(KmpUI.BodyBold) { fontSize = KmpUI.F(17) });
+                    GUI.Label(new Rect(tx, r.y + U(36), tw, U(20)), sub, KmpUI.Small);
+                    if (players != "")
+                        GUI.Label(new Rect(pX, r.y, playersW, rowH), players, new GUIStyle(KmpUI.RightBold) { fontSize = KmpUI.F(17) });
+                    float pw = KmpUI.PillWidth(status);
+                    KmpUI.Pill(new Rect(sX + (statusW - pw) / 2, r.y + (rowH - U(22)) / 2, pw, U(22)), status, sc);
+
+                    if (GUI.Button(r, GUIContent.none, GUIStyle.none))
                     {
-                        if (QueryServerAddr == x)
-                            GUI.Label(new Rect(5, 50 * i, 350, 50), x + " | <color=yellow>Pinging server...</color>", vAlign);
-                        else
-                        {
-                            GUI.Label(new Rect(5, 50 * i, 350, 50), x, vAlign);
-                            QueryServer(x);
-                        }
+                        if (sel && e.clickCount >= 2) toConnect = addr;
+                        selectedServer = addr;
+                        GUIUtility.keyboardControl = 0;
                     }
-                    else
-                    {
-                        if (ServerQueryCache[x].Item4 < NetworkManager.ProtocolVersion)
-                            GUI.Label(new Rect(5, 50 * i, 500, 50), "<color=red>[Old Server]</color> " + ServerQueryCache[x].Item1, vAlign);
-                        else if (ServerQueryCache[x].Item4 != ulong.MaxValue && ServerQueryCache[x].Item4 > NetworkManager.ProtocolVersion)
-                            GUI.Label(new Rect(5, 50 * i, 500, 50), "<color=red>[Old Client]</color> " + ServerQueryCache[x].Item1, vAlign);
-                        else
-                            GUI.Label(new Rect(5, 50 * i, 500, 50), ServerQueryCache[x].Item1, vAlign);
-                        GUI.Label(new Rect(510, 50 * i, 150, 50), ServerQueryCache[x].Item2 + "/" + ServerQueryCache[x].Item3, vAlign);
-                    }
-                    if (GUI.Button(new Rect(0, 50 * i, Screen.width, 50), "", listBtn))
-                        selectedServer = x;
-                    ++i;
-                    altTx = !altTx;
                 }
+                GUI.EndScrollView();
+                if (toConnect != null) { GUI.enabled = true; Connect(toConnect); return; }
             }
-            GUI.EndScrollView();
+
+            // ---- footer: selected server + actions ----
+            float footY = H - footH;
+            KmpUI.Rect(new Rect(0, footY, W, footH), KmpUI.Hex("08080a"));
+            KmpUI.Rect(new Rect(0, footY, W, 1), KmpUI.Line);
+            float btnH = U(42), btnY = footY + (footH - btnH) / 2;
+            float cx = W - side - U(170);
+            bool nameOk = !string.IsNullOrEmpty(userName) && userName.Trim().Length >= 3;
             if (selectedServer != "")
             {
-                if (ServerQueryCache.ContainsKey(selectedServer))
-                    GUI.Label(new Rect(5, Screen.height - 30, 350, 20), ServerQueryCache[selectedServer].Item1);
-                else
-                    GUI.Label(new Rect(5, Screen.height - 30, 350, 20), selectedServer);
-                if (GUI.Button(new Rect(300, Screen.height - 30, 100, 20), "Connect"))
-                    Connect(selectedServer);
-                if (favorites.Contains(selectedServer) && GUI.Button(new Rect(405, Screen.height - 30, 175, 20), "Remove from Favorites"))
+                Describe(selectedServer, out string title, out string sub, out _, out _, out _);
+                float infoW = cx - U(230) - side - U(20);
+                GUI.Label(new Rect(side, footY + U(14), infoW, U(28)), title, KmpUI.Heading);
+                GUI.Label(new Rect(side, footY + U(42), infoW, U(22)), nameOk ? selectedServer + "   <color=#5c5c66>double-click or Enter to join</color>" : $"<color={KmpUI.BadHex}>Pick a name first (at least 3 characters)</color>", KmpUI.Small);
+
+                if (KmpUI.Button(new Rect(cx, btnY, U(170), btnH), "CONNECT", true, nameOk))
+                { GUI.enabled = true; Connect(selectedServer); return; }
+                bool fav = favorites.Contains(selectedServer);
+                if (KmpUI.Button(new Rect(cx - U(220), btnY, U(210), btnH), fav ? "REMOVE FAVORITE" : "ADD TO FAVORITES"))
                 {
-                    favorites.Remove(selectedServer);
-                    SavePrefs();
-                }
-                if (!favorites.Contains(selectedServer) && GUI.Button(new Rect(405, Screen.height - 30, 175, 20), "Add to Favorites"))
-                {
-                    favorites.Add(selectedServer);
+                    if (fav) { favorites.Remove(selectedServer); if (tab == 0) selectedServer = ""; }
+                    else favorites.Add(selectedServer);
                     SavePrefs();
                 }
             }
+            else
+            {
+                GUI.Label(new Rect(side, footY, W - side * 2, footH), tab == 2 ? "" : "Select a server", KmpUI.Small);
+            }
+            GUI.Label(new Rect(0, footY - U(26), W - side, U(22)), "BetterKarlsonMP", new GUIStyle(KmpUI.Hint) { alignment = TextAnchor.MiddleRight });
+
+            GUI.enabled = true;
+
+            // ---- add server popup ----
+            if (addServer)
+            {
+                KmpUI.Dim();
+                float pw = U(460), ph = U(210);
+                Rect p = new Rect((W - pw) / 2, (H - ph) / 2, pw, ph);
+                KmpUI.Box(p, KmpUI.Hex("111114"), KmpUI.Line);
+                KmpUI.Rect(new Rect(p.x, p.y, p.width, U(3)), KmpUI.Accent);
+                GUI.Label(new Rect(p.x + U(24), p.y + U(18), pw, U(30)), "ADD SERVER", KmpUI.Heading);
+                GUI.Label(new Rect(p.x + U(24), p.y + U(48), pw - U(48), U(20)), "IP or IP:port. The port is 11337 if you leave it out.", KmpUI.Small);
+                GUI.SetNextControlName("kmpAddServer");
+                sbAddr = GUI.TextField(new Rect(p.x + U(24), p.y + U(80), pw - U(48), U(38)), sbAddr ?? "", 128, KmpUI.Field);
+                GUI.FocusControl("kmpAddServer");
+                float bw = (pw - U(48) - U(12)) / 2;
+                if (KmpUI.Button(new Rect(p.x + U(24), p.yMax - U(24) - U(40), bw, U(40)), "CANCEL")) addServer = false;
+                if (KmpUI.Button(new Rect(p.x + U(36) + bw, p.yMax - U(24) - U(40), bw, U(40)), "ADD", true, sbAddr.Trim().Length > 0)) AddServerConfirm();
+            }
+        }
+
+        void AddServerConfirm()
+        {
+            sbAddr = (sbAddr ?? "").Replace("\n", "").Trim();
+            if (sbAddr.Length == 0) return;
+            if (!sbAddr.Contains(':'))
+                sbAddr += ":11337";
+            if (favorites.Contains(sbAddr))
+                favorites.Remove(sbAddr); // move server to top of list
+            favorites.Insert(0, sbAddr);
+            selectedServer = sbAddr;
+            addServer = false;
+            GUIUtility.keyboardControl = 0;
+            SavePrefs();
         }
 
         public void Update()

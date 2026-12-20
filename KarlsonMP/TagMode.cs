@@ -98,8 +98,108 @@ namespace KarlsonMP
             xrayOn.Clear();
             Enabled = false;
             frozenUntil = 0f;
+            hudActive = false;
             Reach = DefaultReach;
             Hitbox = DefaultHitbox;
+        }
+
+        // ---------------- HUD ----------------
+        // The server sends the round state (TagHud gamerule) and we draw it ourselves. Servers that don't send it
+        // still get their TopCenter text drawn by HUDMessages like before.
+        static bool hudActive;
+        static char hudPhase = 'L', hudRole = 'N';
+        static int hudSecs, hudRunners, hudReady, hudPlayers, hudRoundSecs;
+        static bool hudTagged, hudMeReady;
+        static float hudReceived;
+
+        /// <summary>True when the Tag HUD is drawn here (so the server's TopCenter text is hidden).</summary>
+        public static bool HudActive => Enabled && hudActive;
+
+        public static void SetHud(string state)
+        {
+            var f = (state ?? "").Split(',');
+            if (f.Length < 9 || f[0].Length == 0 || f[2].Length == 0) { hudActive = false; return; }
+            int I(string s) { int.TryParse(s, out int v); return v; }
+            hudPhase = f[0][0];
+            hudSecs = I(f[1]);
+            hudRole = f[2][0];
+            hudTagged = f[3] == "1";
+            hudRunners = I(f[4]);
+            hudReady = I(f[5]);
+            hudPlayers = I(f[6]);
+            hudMeReady = f[7] == "1";
+            hudRoundSecs = I(f[8]);
+            hudReceived = Time.realtimeSinceStartup;
+            hudActive = true;
+        }
+
+        static string Clock(int s) => $"{s / 60}:{s % 60:00}";
+
+        public static void OnGUI()
+        {
+            if (!HudActive || !ClientHandle.PlayerList) return;
+            float U(float v) => KmpUI.U(v);
+            float W = Screen.width;
+            // count down smoothly between server updates (they come once a second)
+            int secs = Mathf.Max(0, Mathf.CeilToInt(hudSecs - (Time.realtimeSinceStartup - hudReceived)));
+            float top = U(20);
+
+            if (hudPhase == 'L')
+            {
+                float w = U(300), h = U(96);
+                Rect r = new Rect((W - w) / 2, top, w, h);
+                KmpUI.Rect(r, KmpUI.Panel);
+                KmpUI.Rect(new Rect(r.x, r.y, w, U(3)), KmpUI.Accent);
+                GUI.Label(new Rect(r.x, r.y + U(8), w, U(32)), "TAG", new GUIStyle(KmpUI.Title) { alignment = TextAnchor.MiddleCenter, fontSize = KmpUI.F(26) });
+                string sub = hudPlayers < 2 ? "Waiting for players (need 2)" : $"Ready  <b>{hudReady}/{hudPlayers}</b>";
+                GUI.Label(new Rect(r.x, r.y + U(40), w, U(22)), sub, new GUIStyle(KmpUI.Small) { alignment = TextAnchor.MiddleCenter });
+                if (hudPlayers >= 2)
+                {
+                    string pill = hudMeReady ? "READY" : "NOT READY  -  PRESS F";
+                    float pw = KmpUI.PillWidth(pill) + U(10);
+                    KmpUI.Pill(new Rect(r.x + (w - pw) / 2, r.y + U(66), pw, U(22)), pill, hudMeReady ? KmpUI.Good : KmpUI.Bad);
+                }
+                return;
+            }
+
+            // timer box + role badge
+            {
+                float w = U(220), th = U(62), bh = U(30);
+                Rect r = new Rect((W - w) / 2, top, w, th);
+                KmpUI.Rect(r, KmpUI.Panel);
+                int shown = hudPhase == 'I' ? hudRoundSecs : hudPhase == 'P' ? secs : 0;
+                var clock = new GUIStyle(KmpUI.Big) { alignment = TextAnchor.MiddleCenter, fontSize = KmpUI.F(40) };
+                if (hudPhase == 'P' && secs <= 30) clock.normal.textColor = (secs <= 10 && Time.realtimeSinceStartup % 1f < 0.5f) ? Color.white : KmpUI.Bad;
+                if (hudPhase == 'I' || hudPhase == 'E') clock.normal.textColor = KmpUI.TextDim;
+                GUI.Label(r, Clock(shown), clock);
+
+                Rect b = new Rect(r.x, r.yMax, w, bh);
+                string label; Color c;
+                if (hudRole == 'T') { label = "TAGGER"; c = KmpUI.Tagger; }
+                else if (hudRole == 'R' && hudTagged) { label = "TAGGED"; c = KmpUI.Hex("555560"); }
+                else if (hudRole == 'R') { label = "RUNNER"; c = KmpUI.Runner; }
+                else { label = "SPECTATING"; c = KmpUI.Hex("555560"); }
+                KmpUI.Rect(b, c);
+                GUI.Label(b, label, new GUIStyle(KmpUI.CenterBold) { fontSize = KmpUI.F(16) });
+
+                // one line of info under the badge
+                string info = "";
+                if (hudPhase == 'I') info = $"Taggers released in <b>{secs}</b>";
+                else if (hudPhase == 'P') info = $"Runners left  <b>{hudRunners}</b>" + (hudRole == 'R' && hudTagged ? "   <color=#a0a0aa>(spectating)</color>" : "");
+                if (info != "")
+                    KmpUI.Shadowed(new Rect(0, b.yMax + U(6), W, U(24)), info, new GUIStyle(KmpUI.Body) { alignment = TextAnchor.MiddleCenter }, 1f);
+            }
+
+            // frozen tagger: big countdown under the crosshair
+            if (hudPhase == 'I' && hudRole == 'T')
+            {
+                float cy = Screen.height / 2f + U(70);
+                var small = new GUIStyle(KmpUI.Heading) { alignment = TextAnchor.MiddleCenter };
+                KmpUI.Shadowed(new Rect(0, cy, W, U(26)), "RELEASED IN", small);
+                var big = new GUIStyle(KmpUI.Huge) { fontSize = KmpUI.F(84) };
+                big.normal.textColor = KmpUI.Tagger;
+                KmpUI.Shadowed(new Rect(0, cy + U(24), W, U(96)), Mathf.Max(1, secs).ToString(), big, 3f);
+            }
         }
 
         public static void Update()

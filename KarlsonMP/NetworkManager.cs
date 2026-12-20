@@ -727,6 +727,9 @@ namespace KarlsonMP
                     case "TagXRay":
                         TagMode.SetXRay(value);
                         break;
+                    case "TagHud":
+                        TagMode.SetHud(value);
+                        break;
                     case "TagMode":
                         TagMode.Enabled = value == "1";
                         if (!TagMode.Enabled) TagMode.SetFrozen(0f);

@@ -59,11 +59,13 @@ namespace KarlsonMP
 
         public void OnGUI()
         {
+            KmpUI.Begin();
             KillFeedGUI._draw();
+            TagMode.OnGUI();
+            HUDMessages.OnGUI();
             PlaytimeLogic.OnGUI();
             Inventory.OnGUI();
             Scoreboard.OnGUI();
-            HUDMessages.OnGUI();
 
             if (dialogData.show)
             {
@@ -107,8 +109,9 @@ namespace KarlsonMP
             _grayTx.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.6f));
             _grayTx.Apply();
 
-            _watermarkFont.fontSize = 15;
-            _watermarkFont.normal.textColor = Color.white;
+            _watermarkFont.fontSize = 13;
+            _watermarkFont.fontStyle = FontStyle.Bold;
+            _watermarkFont.normal.textColor = new Color(1f, 1f, 1f, 0.35f);
             _watermarkFont.alignment = TextAnchor.LowerRight;
         }
         static class dialogData

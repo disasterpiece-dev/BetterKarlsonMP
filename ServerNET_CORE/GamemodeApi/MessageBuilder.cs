@@ -630,6 +630,8 @@ namespace ServerKMP.GamemodeApi
                 public const string TagHitbox = "TagHitbox";
                 /// <summary>Tag: comma separated ids of players to show through walls ("" = none)</summary>
                 public const string TagXRay = "TagXRay";
+                /// <summary>Tag HUD state for clients that draw their own HUD: phase,seconds,role,tagged,runnersLeft,ready,players,meReady,roundSeconds</summary>
+                public const string TagHud = "TagHud";
             }
 
             List<(string, string)> rules;

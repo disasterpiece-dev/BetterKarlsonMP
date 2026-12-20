@@ -88,7 +88,7 @@ namespace Tag
             // leave clients clean for the next gamemode
             foreach (var id in players.Keys)
             {
-                new MessageServerToClient.MessageGamerules().AddRule(MessageServerToClient.MessageGamerules.Rules.TagXRay, "").AddRule(MessageServerToClient.MessageGamerules.Rules.TagMode, "0").Compile().Send(id);
+                new MessageServerToClient.MessageGamerules().AddRule(MessageServerToClient.MessageGamerules.Rules.TagXRay, "").AddRule(MessageServerToClient.MessageGamerules.Rules.TagHud, "").AddRule(MessageServerToClient.MessageGamerules.Rules.TagMode, "0").Compile().Send(id);
                 new MessageServerToClient.MessageFreeze(0f).Send(id);
                 new MessageServerToClient.MessageNametagColor(id, "").SendToAll();
                 new MessageServerToClient.MessageColorPlayer(id, "yellow").SendToAll();
@@ -296,7 +296,7 @@ namespace Tag
                 if (p.role == Role.Tagger)
                     if (HeadStart > 0) new MessageServerToClient.MessageFreeze(HeadStart).Send(p.id);
                 p.Hud(MessageServerToClient.MessageHUDMessage.ScreenPos.AboveCrosshair,
-                    $"<size=60><b>You're a <color={color}>{(p.role == Role.Tagger ? "TAGGER" : "RUNNER")}</color></b></size>");
+                    $"<size=30><b>You're a</b></size>\n<size=72><b><color={color}>{(p.role == Role.Tagger ? "TAGGER" : "RUNNER")}</color></b></size>");
             }
             var taggerNames = string.Join(", ", players.Values.Where(x => x.role == Role.Tagger).Select(x => x.username));
             new MessageServerToClient.MessageChatMessage($"<color=yellow><b>»</b> Round started! Taggers: <color={TaggerColor}>{taggerNames}</color>. They're released in {HeadStart} seconds.</color>").SendToAll();
@@ -446,7 +446,19 @@ namespace Tag
         {
             int ready = players.Values.Count(x => x.ready);
             foreach (var p in players.Values)
-                p.Hud(MessageServerToClient.MessageHUDMessage.ScreenPos.TopCenter, TopText(p, ready));
+            {
+                p.Hud(MessageServerToClient.MessageHUDMessage.ScreenPos.TopCenter, TopText(p, ready)); // older clients
+                p.TagHud(HudState(p, ready));
+            }
+        }
+
+        /// <summary>phase,seconds,role,tagged,runnersLeft,ready,players,meReady,roundSeconds (see the client's TagMode.SetHud)</summary>
+        private static string HudState(Player p, int ready)
+        {
+            string phase = state == State.Lobby ? "L" : state == State.Intermission ? "I" : state == State.Playing ? "P" : "E";
+            int secs = state == State.Intermission || state == State.Playing ? SecondsLeft() : 0;
+            string role = p.role == Role.Tagger ? "T" : p.role == Role.Runner ? "R" : state == State.Lobby ? "N" : "S";
+            return $"{phase},{secs},{role},{(p.tagged ? 1 : 0)},{RunnersLeft()},{ready},{players.Count},{(p.ready ? 1 : 0)},{RoundSeconds}";
         }
 
         private static string RoleLine(Player p)

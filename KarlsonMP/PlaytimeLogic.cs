@@ -576,9 +576,7 @@ namespace KarlsonMP
             // hp
             if (spectatingId == -1 && hp > 0)
             {
-                GUI.Label(new Rect(50f, Screen.height - 110f, 150f, 70f), $"<size=50><color=green><b>+</b></color> {hp}</size>");
-                GUI.DrawTexture(new Rect(50f, Screen.height - 45f, 135f, 20f), hpBar_black);
-                GUI.DrawTexture(new Rect(50f, Screen.height - 45f, Mathf.Clamp(135f * hp / 100f, 0f, 135f), 20f), hpBar_green);
+                DrawHealth();
             }
 
             // draw names
@@ -650,16 +648,59 @@ namespace KarlsonMP
             // pause screen
             if (!paused)
                 return;
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), MonoHooks._grayTx);
-            if (pauseState > 0) if (GUI.Button(new Rect(50, Screen.height - 70, 120, 20), "Exit Game")) Application.Quit();
-            if (pauseState > 1) if (GUI.Button(new Rect(50, Screen.height - 90, 120, 20), "Return to game")) paused = false;
-            if (pauseState > 2) if (GUI.Button(new Rect(50, Screen.height - 110, 120, 20), "Disconnect")) DisconnectToBrowser();
-            if (pauseState > 3) if (GUI.Button(new Rect(50, Screen.height - 130, 120, 20), "Settings")) settings.show = !settings.show;
-            if (pauseState > 4) if (GUI.Button(new Rect(50, Screen.height - 150, 120, 20), "Console")) console.show = !console.show;
-            if (pauseState > 5) GUI.Label(new Rect(50, Screen.height - 205, 300, 60), watermark.Substring(0, pauseState - 5));
+            DrawPauseMenu();
 
             settings.draw();
         }
+
+        // ---- hp block, bottom left (the hotbar stacks above it) ----
+        static void DrawHealth()
+        {
+            float U(float v) => KmpUI.U(v);
+            float w = U(Inventory.HudBlockW), h = U(Inventory.HudBlockH);
+            Rect r = new Rect(U(Inventory.HudMargin), Screen.height - U(Inventory.HudMargin) - h, w, h);
+            Color c = hp > 50 ? KmpUI.Good : hp > 25 ? KmpUI.Warn : KmpUI.Bad;
+            KmpUI.Rect(r, KmpUI.PanelSoft);
+            KmpUI.Rect(new Rect(r.x, r.y, U(4), r.height), c);
+            GUI.Label(new Rect(r.x + U(16), r.y + U(6), w, U(18)), "HEALTH", new GUIStyle(KmpUI.Small) { fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(r.x + U(16), r.y + U(18), w - U(32), U(44)), hp.ToString(), new GUIStyle(KmpUI.Big) { fontSize = KmpUI.F(38) });
+            KmpUI.Bar(new Rect(r.x + U(110), r.y + U(40), w - U(126), U(8)), hp / 100f, c, new Color(1f, 1f, 1f, 0.08f));
+        }
+
+        // ---- pause menu: a dark panel down the left side ----
+        static void DrawPauseMenu()
+        {
+            float U(float v) => KmpUI.U(v);
+            KmpUI.Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.55f));
+            float pw = U(340);
+            KmpUI.Rect(new Rect(0, 0, pw, Screen.height), new Color(0.03f, 0.03f, 0.035f, 0.92f));
+            KmpUI.Rect(new Rect(pw - 1, 0, 1, Screen.height), KmpUI.Line);
+
+            float x = U(40), bw = pw - U(80), bh = U(46), gap = U(10);
+            float y = Screen.height * 0.22f;
+            GUI.Label(new Rect(x, y, bw, U(40)), $"KARLSON<color={KmpUI.AccentHex}>MP</color>", KmpUI.Title);
+            y += U(40);
+            GUI.Label(new Rect(x, y, bw, U(22)), "PAUSED", new GUIStyle(KmpUI.Small) { fontStyle = FontStyle.Bold });
+            y += U(52);
+
+            // buttons pop in one by one (pauseState counts up while paused)
+            if (pauseState > 1 && KmpUI.Button(new Rect(x, y, bw, bh), "RESUME", true)) paused = false;
+            y += bh + gap;
+            if (pauseState > 3 && KmpUI.Button(new Rect(x, y, bw, bh), "SETTINGS")) settings.show = !settings.show;
+            y += bh + gap;
+            if (pauseState > 4 && KmpUI.Button(new Rect(x, y, bw, bh), "CONSOLE")) console.show = !console.show;
+            y += bh + gap + U(16);
+            if (pauseState > 2 && KmpUI.Button(new Rect(x, y, bw, bh), "DISCONNECT")) DisconnectToBrowser();
+            y += bh + gap;
+            if (pauseState > 0 && KmpUI.Button(new Rect(x, y, bw, bh), "EXIT GAME")) Application.Quit();
+
+            if (pauseState > 5)
+            {
+                var credits = new GUIStyle(KmpUI.Hint) { alignment = TextAnchor.LowerLeft, wordWrap = true };
+                GUI.Label(new Rect(x, Screen.height - U(40) - U(70), bw, U(70)), watermark.Substring(0, pauseState - 5), credits);
+            }
+        }
+
         public static List<Player> players = new List<Player>();
 
         public static void Disconnect()

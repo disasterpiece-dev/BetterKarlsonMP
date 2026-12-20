@@ -34,7 +34,16 @@ namespace Tag
             new MessageServerToClient.MessageHUDMessage(pos, text).Send(id);
         }
         /// <summary>The client lost its HUD (reloaded the scene): send everything again.</summary>
-        public void ResetHud() => hudSent.Clear();
+        public void ResetHud() { hudSent.Clear(); tagHudSent = null; }
+
+        private string? tagHudSent;
+        /// <summary>Send the Tag HUD state (newer clients draw the HUD from this), only if it changed.</summary>
+        public void TagHud(string state)
+        {
+            if (tagHudSent == state) return;
+            tagHudSent = state;
+            new MessageServerToClient.MessageGamerules().AddRule(MessageServerToClient.MessageGamerules.Rules.TagHud, state).Compile().Send(id);
+        }
 
         public void TakeWeapons()
         {

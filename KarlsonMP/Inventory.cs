@@ -1060,74 +1060,75 @@ namespace KarlsonMP
             menuSelHotbar = menuSelHotbar == slot ? -1 : slot;
         }
 
-        private static GUIStyle menuTitle, menuItem, menuHint;
-        private static Texture2D menuBgTx, menuSlotTx, menuSelTx, menuHeldTx;
-
         private static void DrawMenu()
         {
-            if (menuBgTx == null)
-            {
-                menuBgTx = SolidTex(new Color(0.05f, 0.05f, 0.07f, 0.92f));
-                menuSlotTx = SolidTex(new Color(1f, 1f, 1f, 0.08f));
-                menuSelTx = SolidTex(new Color(1f, 0.8f, 0.2f, 0.45f));
-                menuHeldTx = SolidTex(new Color(1f, 0.8f, 0.2f, 1f));
-            }
-            if (menuTitle == null)
-            {
-                menuTitle = new GUIStyle(GUI.skin.label) { fontSize = 22, richText = true, alignment = TextAnchor.MiddleLeft };
-                menuItem = new GUIStyle(GUI.skin.label) { fontSize = 15, richText = true, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-                menuHint = new GUIStyle(GUI.skin.label) { fontSize = 12, richText = true, alignment = TextAnchor.UpperLeft, wordWrap = true };
-            }
-
+            float U(float v) => KmpUI.U(v);
             List<Weapon> inv = (from w in weapons where HotbarSlotOf(w) < 0 select w).ToList();
-            const float pad = 20f, cell = 110f, cellH = 64f, gap = 8f;
+            float pad = U(28), cell = U(124), cellH = U(72), gap = U(10);
             int cols = 5;
             int invRows = Mathf.Max(1, (inv.Count + cols - 1) / cols);
             float width = pad * 2 + cols * cell + (cols - 1) * gap;
-            float height = pad + 34f + cellH + 30f + 30f + invRows * (cellH + gap) + 10f;
+            float height = U(3) + pad + U(34) + U(30) + cellH + U(26) + U(30) + invRows * (cellH + gap) - gap + U(22) + U(26) + pad;
             Rect box = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
-            GUI.DrawTexture(box, menuBgTx);
+            KmpUI.Box(box, KmpUI.Panel, KmpUI.Line);
+            KmpUI.Rect(new Rect(box.x, box.y, box.width, U(3)), KmpUI.Accent);
 
             Event e = Event.current;
-            float y = box.y + pad;
-            GUI.Label(new Rect(box.x + pad, y, width - 2 * pad, 30f), "<b><color=white>Inventory</color></b>", menuTitle);
-            y += 34f;
-            GUI.Label(new Rect(box.x + pad, y - 4f, width - 2 * pad, 20f), "<color=silver>Hotbar</color>", menuHint);
-            y += 16f;
+            float x0 = box.x + pad, y = box.y + U(3) + pad;
+            GUI.Label(new Rect(x0, y, width - 2 * pad, U(34)), "INVENTORY", new GUIStyle(KmpUI.Title) { fontSize = KmpUI.F(26) });
+            GUI.Label(new Rect(x0, y, width - 2 * pad, U(34)), "<b>U</b> / <b>ESC</b> to close", new GUIStyle(KmpUI.Hint) { alignment = TextAnchor.MiddleRight });
+            y += U(34) + U(8);
 
-            // hotbar row
+            GUI.Label(new Rect(x0, y, width, U(22)), "HOTBAR", new GUIStyle(KmpUI.Small) { fontStyle = FontStyle.Bold });
+            y += U(22);
             for (int i = 0; i < HotbarSize; i++)
             {
-                Rect r = new Rect(box.x + pad + i * (cell + gap), y, cell, cellH);
-                GUI.DrawTexture(r, menuSelHotbar == i ? menuSelTx : menuSlotTx);
-                if (hotbar[i] != null && hotbar[i] == weapons[CurrentWeapon])
-                    GUI.DrawTexture(new Rect(r.x, r.yMax - 3f, r.width, 3f), menuHeldTx);
-                string name = hotbar[i] != null ? $"<b><color=white>{hotbar[i].DisplayName}</color></b>" : "<color=#555555>empty</color>";
-                GUI.Label(new Rect(r.x + 4f, r.y + 2f, 20f, 18f), $"<color=#ffcc33>{i + 1}</color>", menuHint);
-                GUI.Label(r, name, menuItem);
+                Rect r = new Rect(x0 + i * (cell + gap), y, cell, cellH);
+                Weapon w = hotbar[i];
+                bool sel = menuSelHotbar == i, hover = KmpUI.Hover(r), held = w != null && w == weapons[CurrentWeapon];
+                KmpUI.Box(r, sel ? KmpUI.AccentDark : hover ? KmpUI.RowHover : KmpUI.Row, sel || hover ? KmpUI.Accent : KmpUI.Line);
+                if (held) KmpUI.Rect(new Rect(r.x, r.yMax - U(4), r.width, U(4)), KmpUI.Accent);
+                // key number in the corner
+                KmpUI.Rect(new Rect(r.x, r.y, U(22), U(22)), sel ? KmpUI.Accent : KmpUI.Line);
+                GUI.Label(new Rect(r.x, r.y, U(22), U(22)), (i + 1).ToString(), new GUIStyle(KmpUI.CenterBold) { fontSize = KmpUI.F(13) });
+                var nameStyle = new GUIStyle(KmpUI.CenterBold) { wordWrap = true, fontSize = KmpUI.F(15) };
+                if (w == null) nameStyle.normal.textColor = KmpUI.TextFaint;
+                GUI.Label(new Rect(r.x + U(6), r.y + U(8), r.width - U(12), r.height - U(12)), w != null ? w.DisplayName.ToUpperInvariant() : "EMPTY", nameStyle);
                 if (e.type == EventType.MouseDown && r.Contains(e.mousePosition))
                 {
                     ClickHotbar(i, e.button == 1);
                     e.Use();
                 }
             }
-            y += cellH + 14f;
+            y += cellH + U(26);
 
-            GUI.Label(new Rect(box.x + pad, y, width - 2 * pad, 20f), "<color=silver>Inventory</color>", menuHint);
-            y += 20f;
+            GUI.Label(new Rect(x0, y, width, U(22)), "WEAPONS", new GUIStyle(KmpUI.Small) { fontStyle = FontStyle.Bold });
+            y += U(30);
             if (inv.Count == 0)
-                GUI.Label(new Rect(box.x + pad, y, width - 2 * pad, cellH), "<color=#666666>everything you own is in your hotbar</color>", menuItem);
+            {
+                var none = new GUIStyle(KmpUI.Center);
+                none.normal.textColor = KmpUI.TextFaint;
+                GUI.Label(new Rect(x0, y, width - 2 * pad, cellH), "Everything you own is in your hotbar", none);
+            }
             for (int i = 0; i < inv.Count; i++)
             {
-                Rect r = new Rect(box.x + pad + (i % cols) * (cell + gap), y + (i / cols) * (cellH + gap), cell, cellH);
-                GUI.DrawTexture(r, menuSelInv == inv[i] ? menuSelTx : menuSlotTx);
-                GUI.Label(r, $"<color=silver>{inv[i].DisplayName}</color>", menuItem);
+                Rect r = new Rect(x0 + (i % cols) * (cell + gap), y + (i / cols) * (cellH + gap), cell, cellH);
+                bool sel = menuSelInv == inv[i], hover = KmpUI.Hover(r);
+                KmpUI.Box(r, sel ? KmpUI.AccentDark : hover ? KmpUI.RowHover : KmpUI.RowAlt, sel || hover ? KmpUI.Accent : KmpUI.Line);
+                var nameStyle = new GUIStyle(KmpUI.CenterBold) { wordWrap = true, fontSize = KmpUI.F(15) };
+                if (!sel && !hover) nameStyle.normal.textColor = KmpUI.TextDim;
+                GUI.Label(new Rect(r.x + U(6), r.y, r.width - U(12), r.height), inv[i].DisplayName.ToUpperInvariant(), nameStyle);
                 if (e.type == EventType.MouseDown && r.Contains(e.mousePosition))
                 {
                     if (e.button == 0) ClickInventory(inv[i]);
                     e.Use();
                 }
             }
+            y += invRows * (cellH + gap) - gap + U(22);
+            KmpUI.Rect(new Rect(x0, y - U(10), width - 2 * pad, 1), KmpUI.Line);
+            GUI.Label(new Rect(x0, y, width - 2 * pad, U(26)),
+                "Click a weapon, then a slot to put it there.   Click two slots to swap.   Right-click a slot to empty it.",
+                new GUIStyle(KmpUI.Hint) { alignment = TextAnchor.MiddleCenter });
         }
 
         private static Texture2D ammoIcon;
@@ -1144,11 +1145,7 @@ namespace KarlsonMP
                 DrawMenu();
             if (PlaytimeLogic.spectatingId != -1) return;
             Weapon cur = weapons[CurrentWeapon];
-            if (!cur.IsGrapple)
-            {
-                GUI.DrawTexture(new Rect(Screen.width - 100f, Screen.height - 100f, 50f, 50f), ammoIcon);
-                GUI.Label(new Rect(Screen.width - 240f, Screen.height - 100f, 140f, 70f), $"<b><size=50><color=white>{cur.Magazine} </color></size><size=25><color=silver>/{cur.MaxMagazine}</color></size></b>");
-            }
+            DrawAmmo(cur);
             if (!PlaytimeLogic.paused) // pause menu buttons live in the bottom left too
                 DrawHotbar();
             DrawScope();
@@ -1171,10 +1168,7 @@ namespace KarlsonMP
             GUI.DrawTexture(new Rect(cx - 1, cy - r, 2, 2 * r), scopeTx);
         }
 
-        // ---- weapon hotbar (bottom left, above the hp bar) ----
-        private static Texture2D slotBgTx, slotSelBgTx, slotAccentTx;
-        private static GUIStyle slotLeft, slotRight;
-
+        // ---- weapon hotbar (bottom left, above the hp block) and ammo (bottom right) ----
         private static Texture2D SolidTex(Color c)
         {
             var t = new Texture2D(1, 1);
@@ -1183,54 +1177,69 @@ namespace KarlsonMP
             return t;
         }
 
+        public const float HudMargin = 32f, HudBlockW = 240f, HudBlockH = 68f;
+
+        private static void DrawAmmo(Weapon cur)
+        {
+            float U(float v) => KmpUI.U(v);
+            float w = U(HudBlockW), h = U(HudBlockH);
+            Rect r = new Rect(Screen.width - U(HudMargin) - w, Screen.height - U(HudMargin) - h, w, h);
+            KmpUI.Rect(r, KmpUI.PanelSoft);
+            KmpUI.Rect(new Rect(r.xMax - U(4), r.y, U(4), r.height), KmpUI.Accent);
+            GUI.Label(new Rect(r.x + U(16), r.y + U(6), w - U(32), U(18)), cur.DisplayName.ToUpperInvariant(), new GUIStyle(KmpUI.Small) { fontStyle = FontStyle.Bold });
+            if (cur.IsGrapple)
+            {
+                GUI.Label(new Rect(r.x + U(16), r.y + U(22), w - U(32), U(42)), "-", new GUIStyle(KmpUI.Big) { fontSize = KmpUI.F(34) });
+                return;
+            }
+            if (cur.ReloadTime > 0f)
+            {
+                var rs = new GUIStyle(KmpUI.Heading);
+                rs.normal.textColor = KmpUI.Warn;
+                GUI.Label(new Rect(r.x + U(16), r.y + U(24), w - U(32), U(30)), "RELOADING", rs);
+                KmpUI.Bar(new Rect(r.x + U(16), r.yMax - U(12), w - U(36), U(4)), 1f - cur.ReloadTime / MaxReloadTime, KmpUI.Warn, KmpUI.Line);
+                return;
+            }
+            bool low = cur.MaxMagazine > 0 && cur.Magazine <= Mathf.Max(1, cur.MaxMagazine / 4);
+            string mag = low ? $"<color={KmpUI.BadHex}>{cur.Magazine}</color>" : cur.Magazine.ToString();
+            GUI.Label(new Rect(r.x + U(16), r.y + U(18), w - U(32), U(48)), $"{mag}<size={KmpUI.F(20)}><color={KmpUI.DimHex}>  / {cur.MaxMagazine}</color></size>", new GUIStyle(KmpUI.Big) { fontSize = KmpUI.F(38) });
+        }
+
         private static void DrawHotbar()
         {
-            if (slotBgTx == null)
-            {
-                slotBgTx = SolidTex(new Color(0f, 0f, 0f, 0.45f));
-                slotSelBgTx = SolidTex(new Color(1f, 0.8f, 0.2f, 0.35f));
-                slotAccentTx = SolidTex(new Color(1f, 0.8f, 0.2f, 1f));
-            }
-            if (slotLeft == null)
-            {
-                slotLeft = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, richText = true, fontSize = 18, wordWrap = false };
-                slotRight = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleRight, richText = true, fontSize = 14, wordWrap = false };
-            }
-
-            const float x = 50f, w = 200f, h = 30f, gap = 4f;
-            // hp label starts at Screen.height - 110, so stack the slots above it
-            float bottom = Screen.height - 118f;
-            // small hint above the slots
-            GUI.Label(new Rect(x, bottom - HotbarSize * (h + gap) - 20f, w, 18f), "<size=12><color=#aaaaaa>[U] inventory</color></size>", slotLeft);
+            float U(float v) => KmpUI.U(v);
+            float x = U(HudMargin), w = U(HudBlockW), h = U(34), gap = U(3);
+            // the hp block sits at the very bottom, the slots stack above it
+            float bottom = Screen.height - U(HudMargin) - U(HudBlockH) - U(10);
+            GUI.Label(new Rect(x, bottom - HotbarSize * (h + gap) - U(22), w, U(18)), "<b>U</b>  INVENTORY", KmpUI.Hint);
+            var nameStyle = new GUIStyle(KmpUI.Body);
+            var ammoStyle = new GUIStyle(KmpUI.Small) { alignment = TextAnchor.MiddleRight };
+            var keyStyle = new GUIStyle(KmpUI.CenterBold) { fontSize = KmpUI.F(13) };
             for (int i = 0; i < HotbarSize; i++)
             {
                 float y = bottom - (HotbarSize - i) * (h + gap);
                 Weapon wp = hotbar[i];
                 bool selected = wp != null && wp == weapons[CurrentWeapon];
                 var rect = new Rect(x, y, w, h);
-                GUI.DrawTexture(rect, selected ? slotSelBgTx : slotBgTx);
-                if (selected)
-                    GUI.DrawTexture(new Rect(x, y, 4f, h), slotAccentTx);
+                KmpUI.Rect(rect, selected ? KmpUI.Panel : KmpUI.PanelSoft);
 
-                string key = (i + 1).ToString();
-                string label;
-                if (wp == null)
-                    label = $"<color=#555555>{key}  -</color>";
-                else if (selected)
-                    label = $"<b><color=#ffcc33>{key}</color>  <color=white>{wp.DisplayName}</color></b>";
-                else
-                    label = $"<color=#888888>{key}</color>  <color=silver>{wp.DisplayName}</color>";
-                GUI.Label(new Rect(x + 10f, y, w - 70f, h), label, slotLeft);
+                // key box
+                Rect key = new Rect(x, y, h, h);
+                KmpUI.Rect(key, selected ? KmpUI.Accent : new Color(1f, 1f, 1f, 0.06f));
+                keyStyle.normal.textColor = selected ? Color.black : wp == null ? KmpUI.TextFaint : KmpUI.TextDim;
+                GUI.Label(key, (i + 1).ToString(), keyStyle);
 
-                if (wp == null) continue;
+                nameStyle.fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
+                nameStyle.normal.textColor = selected ? KmpUI.Text : wp == null ? KmpUI.TextFaint : KmpUI.TextDim;
+                GUI.Label(new Rect(x + h + U(10), y, w - h - U(80), h), wp == null ? "-" : wp.DisplayName, nameStyle);
+
+                if (wp == null || wp.IsGrapple) continue;
                 string ammo;
-                if (wp.IsGrapple)
-                    ammo = $"<color={(selected ? "white" : "grey")}>-</color>";
-                else if (wp.ReloadTime > 0f)
-                    ammo = "<color=#ffcc33>reloading</color>";
+                if (wp.ReloadTime > 0f)
+                    ammo = $"<color={KmpUI.WarnHex}>reloading</color>";
                 else
-                    ammo = $"<color={(selected ? "white" : "grey")}>{wp.Magazine}/{wp.MaxMagazine}</color>";
-                GUI.Label(new Rect(x + w - 80f, y, 72f, h), ammo, slotRight);
+                    ammo = selected ? $"<color=#ffffff>{wp.Magazine}/{wp.MaxMagazine}</color>" : $"{wp.Magazine}/{wp.MaxMagazine}";
+                GUI.Label(new Rect(x + w - U(80), y, U(70), h), ammo, ammoStyle);
             }
         }
     }
