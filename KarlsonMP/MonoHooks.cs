@@ -53,6 +53,7 @@ namespace KarlsonMP
             PlaytimeLogic.Update();
             Inventory.Update();
             TagMode.Update();
+            VoteHud.Update();
             Scoreboard.Update();
             KMP_Console.OnUpdate();
         }
@@ -62,6 +63,7 @@ namespace KarlsonMP
             KmpUI.Begin();
             KillFeedGUI._draw();
             TagMode.OnGUI();
+            VoteHud.OnGUI();
             HUDMessages.OnGUI();
             PlaytimeLogic.OnGUI();
             Inventory.OnGUI();

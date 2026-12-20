@@ -12,7 +12,7 @@ namespace ServerKMP
         public static void LoadConfig()
         {
             if (!File.Exists("config"))
-                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true");
+                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true\n\n#players can vote kick each other with !votekick <player> (true/false), live with the 'votekicks' command\nvotekick=true");
             string[] lines = File.ReadAllLines("config");
             foreach (var line in lines)
             {
@@ -40,6 +40,9 @@ namespace ServerKMP
                         break;
                     case "allow_jump":
                         ALLOW_JUMP = ParseBool(split[1]);
+                        break;
+                    case "votekick":
+                        VoteKick.Enabled = ParseBool(split[1]);
                         break;
                     default:
                         Console.WriteLine($"[ERROR] Found unknown key in config '{split[0]}'");

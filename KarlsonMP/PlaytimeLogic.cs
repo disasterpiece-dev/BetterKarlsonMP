@@ -728,6 +728,7 @@ namespace KarlsonMP
             KTickManager.Reset();
             nametagDistance = 50f;
             TagMode.Reset();
+            VoteHud.Reset();
             FileHandler.Reset();
         }
 

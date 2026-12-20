@@ -17,7 +17,7 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 - **Sniper** always does 100 damage per hit (one shot kill), and knocks you backwards like the shotgun does, only harder
 - **Other players see which gun you're holding** instead of everyone always holding a pistol, and they see your **grapple rope**
 - **Inventory (`U`):** a 5 slot hotbar, everything else sits in the inventory. Pick which 5 guns you carry, your layout is saved in `hotbar.txt`
-- **Weapon switching** with `1` to `5` or the scroll wheel, the hotbar in the bottom left highlights the gun you're holding
+- **Weapon switching** with `1` to `5` or the scroll wheel. The hotbar sits in the bottom right and shows a picture of each actual gun model, with the one you're holding lifted and outlined
 - **Aiming:** hold right click to zoom, with lower sensitivity and tighter spread. The Sniper gets a scope.
 - **Crosshair color** setting (Settings → Crosshair tab), saved between launches
 - **All 11 original Karlson levels** playable in multiplayer (Tutorial, Sandbox 0 to 2, Escape 0 to 3, Sky 0 to 2)
@@ -27,6 +27,7 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 **Server**
 - Settings to **disable sliding** and **disable jumping**, live or in the config
 - **Kick**, **ban** (name + IP, saved to disk) and **chat timeout** (timed mute), from the server console or in-game as an admin
+- **Vote kick:** players can vote someone off with `!votekick <player>`, see [Vote kick](#vote-kick)
 
 ---
 
@@ -95,6 +96,7 @@ What the installer does:
 | `` ` `` | Console |
 | `F5` | Network stats |
 | `F` | Tag: ready / not ready |
+| `F1` / `F2` | Vote yes / no when a vote kick is running |
 | Left click | Tag: tag the runner you're aiming at (within the reach, 3.5m by default) |
 
 Crosshair color can also be set from the console, for example in `autoexec.txt` inside the KarlsonMP folder:
@@ -177,6 +179,9 @@ tps=50
 #movement rules, can also be changed live with the 'slide' / 'jump' commands
 allow_slide=true
 allow_jump=true
+
+#players can vote kick each other with !votekick (true/false), live with the 'votekicks' command
+votekick=true
 ```
 
 ### Admin password
@@ -218,6 +223,20 @@ You become admin either with `op` from the console, or by typing `!admin` in gam
 Also: `map <name>`, `maps`, `gamemode <name>`, `cmds`, `exit`.
 In-game admin only: `!o <message>` (announcement), `!help`.
 Anyone (FFA): `!rs` resets your own score.
+
+### Vote kick
+Any player can start a vote with `!votekick <id|name> [reason]` (or `!vk`). Everyone votes with `!yes` / `!no`, or `F1` / `F2` on the modded client, which also shows a vote panel on the left with the votes and the time left.
+
+- **More than half** of the players who were online when the vote started (not counting the target) have to vote yes. The starter counts as a yes.
+- A vote lasts 30 seconds and ends early once the result is certain. One vote at a time, and the same person can only start one every 90 seconds.
+- It needs at least 3 players online. Admins can't be vote kicked, and people who join during a vote can't vote on it.
+- A vote kicked player can't rejoin for **5 minutes** (blocked by name and IP). Leaving during a vote that's going against them (at least 2 yes, more yes than no) still blocks them.
+
+| Console | What it does |
+|---|---|
+| `votekicks on\|off` | Turn vote kicking on or off (without an argument: shows the status). `votekick=false` in `config` turns it off at startup |
+| `votecancel` | Cancel the vote that's running |
+| `voteunblock <name\|ip>` | Let a vote kicked player back in before the 5 minutes are up |
 
 > IP bans hit **everyone on that IP**. Players in the same house share one, and so does everyone when you test on localhost. Timeouts only last until the server restarts. Bans are permanent.
 
@@ -378,7 +397,7 @@ How the updater keeps this safe: it only talks to GitHub over HTTPS **with** cer
 - Every new network field is optional and appended at the end of existing packets, so mixed versions don't crash each other.
 - Sliding/jumping restrictions are enforced by the client. A cheater with a hacked client can get around them, same as anything else in KarlsonMP, since the game trusts the client.
 - **Other players see the gun you're holding** (C2S 11 / S2C 31, the server remembers everyone's current gun and sends it to people who join later). Every gun is drawn exactly where the default pistol sits: same hand, same rotation, its middle on the pistol's middle, so it doesn't matter where a model's pivot is. It's a plain model with no game scripts on it, so nothing can drag it around. Each model has a built-in length compared to the pistol (AK and shotguns about 2.2x, Uzi 1.3x, and so on, see `LengthVsPistol` in `KarlsonMP/Player.cs`). On top of that, an optional extra nudge and size multiplier come from the server's weapon list (the last two values on each weapon in `Gamemodes/FFA/Player.cs`: offset in meters right/up/forward, and a size multiplier). They also see your grapple rope (C2S 12 / S2C 32, sent only when it attaches, moves or lets go, so it costs basically nothing). They don't see your muzzle flash. Boomer explosions are relayed too (C2S 10 / S2C 30). Official clients get the old-style weapons on a modded server: no Boomer explosions, the grappler probably shows up as a broken gun, and they cycle through all 9 with no inventory.
-- **Tag** uses new packets: C2S 14 (tag a player), S2C 34 (freeze), S2C 35 (nametag color), the `TagMode` / `TagReach` / `TagHitbox` / `TagXRay` / `TagHud` gamerules (`TagHud` carries the round state so the client draws the timer and role itself; older clients still get the old text HUD) and a spawn marker (`y = -99997`) that means "the level's own start point". (There's also an unused `y = -99998` marker for seeded random points on the nav mesh, from an earlier version.) Official clients can't tag, don't freeze and spawn in the void on the original levels, so Tag needs the modded client.
+- **Tag** uses new packets: C2S 14 (tag a player), S2C 34 (freeze), S2C 35 (nametag color), the `TagMode` / `TagReach` / `TagHitbox` / `TagXRay` / `TagHud` gamerules (and `Vote` for the vote kick panel, in every gamemode) (`TagHud` carries the round state so the client draws the timer and role itself; older clients still get the old text HUD) and a spawn marker (`y = -99997`) that means "the level's own start point". (There's also an unused `y = -99998` marker for seeded random points on the nav mesh, from an earlier version.) Official clients can't tag, don't freeze and spawn in the void on the original levels, so Tag needs the modded client.
 - The Boomer fires Karlson's own rocket, so the flight, the drop and the knockback are exactly the game's. Damage to other players (90 direct, falling off over 6m) is worked out by the shooter's client where the rocket blows up, like all other damage. Other players see the rocket fly too: the shooter sends its start position, rotation, velocity, gravity and drag once (C2S 13 / S2C 33), and every client flies its own copy with the same physics. The copy is visual only (it can't push or hurt anyone) and disappears when it hits something or the shooter's explosion arrives. If the mod can't find the Boomer's rocket in your game files it says so in the console and falls back to an instant hitscan explosion.
 - The Race gamemode needs custom maps with `zones` data. It doesn't work on the built-in maps (that was already the case before these changes).
 

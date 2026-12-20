@@ -58,6 +58,20 @@ namespace ServerKMP
             });
             commands.Add("admins", (_) => Console.WriteLine(Admins.List()));
 
+            // vote kick (players start votes with !votekick in chat)
+            commands.Add("votekicks", (args) =>
+            {
+                bool? on = args.Length == 2 ? Moderation.ParseOnOff(args[1]) : null;
+                if (on != null) Console.WriteLine(VoteKick.SetEnabled(on.Value));
+                else Console.WriteLine(VoteKick.Status() + "\nvotekicks on|off - let players vote kick (!votekick <player>)");
+            });
+            commands.Add("votecancel", (_) => Console.WriteLine(VoteKick.Cancel()));
+            commands.Add("voteunblock", (args) =>
+            {
+                if (args.Length != 2) Console.WriteLine("voteunblock <name|ip> - let a vote kicked player back in before the 5 minutes are up");
+                else Console.WriteLine(VoteKick.Unblock(args[1]));
+            });
+
             commands.Add("cmds", (_) =>
             {
                 Console.WriteLine("List of commands:");

@@ -730,6 +730,9 @@ namespace KarlsonMP
                     case "TagHud":
                         TagMode.SetHud(value);
                         break;
+                    case "Vote":
+                        VoteHud.Set(value);
+                        break;
                     case "TagMode":
                         TagMode.Enabled = value == "1";
                         if (!TagMode.Enabled) TagMode.SetFrozen(0f);

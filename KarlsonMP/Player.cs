@@ -331,7 +331,7 @@ namespace KarlsonMP
         }
 
         /// <summary>A plain copy of what the owner sees in first person: just mesh + materials (+ child parts), no scripts, no physics.</summary>
-        private static GameObject MakeRemoteGun(string model, Vector3 scale, Vector3 rotation)
+        internal static GameObject MakeRemoteGun(string model, Vector3 scale, Vector3 rotation)
         {
             if (model == "grappler")
             {

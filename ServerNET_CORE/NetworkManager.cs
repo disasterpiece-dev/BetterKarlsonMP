@@ -95,6 +95,7 @@ namespace ServerKMP
                 registeredOnGamemode.Remove(e.Client.Id);
                 GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.OnPlayerDisconnect(e.Client.Id));
             }
+            VoteKick.OnLeave(e.Client.Id);
         }
 
         public static void Update()
@@ -189,6 +190,13 @@ namespace ServerKMP
                 {
                     Console.WriteLine($"Rejected ({from}) {username} because they are banned.");
                     NetManager.KickClient(from, "You are banned from this server: " + nameBan.reason);
+                    return;
+                }
+                var voteBlock = VoteKick.RejoinBlock(username, Moderation.GetIp(from));
+                if (voteBlock != null)
+                {
+                    Console.WriteLine($"Rejected ({from}) {username}: vote kicked recently.");
+                    NetManager.KickClient(from, voteBlock);
                     return;
                 }
                 Console.WriteLine($"Client {from} logged in as {username}");
@@ -313,6 +321,7 @@ namespace ServerKMP
                 new MessageServerToClient.MessageChatMessage($"<color=red>You are timed out from chat for {Moderation.FormatTime(timeoutLeft)}.</color>").Send(from);
                 return;
             }
+            if (VoteKick.HandleChat(from, chat.message)) return; // !votekick / !yes / !no work in every gamemode
             GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.ProcessMessage(chat));
         }
         [MessageHandler(Packet_C2S.tag)]
