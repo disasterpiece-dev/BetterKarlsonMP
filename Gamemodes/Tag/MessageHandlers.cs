@@ -87,8 +87,9 @@ namespace Tag
         public static void Tag(MessageClientToServer.MessageBase_C2S _base)
         {
             var tag = (MessageClientToServer.MessageTag)_base;
-            if (state != State.Playing) return;
             if (!players.TryGetValue(tag.fromId, out var tagger) || !players.TryGetValue(tag.victim, out var victim)) return;
+            if (TrySlap(tagger, victim)) return;
+            if (state != State.Playing) return;
             if (tagger.role != Role.Tagger || tagger.spectating != 0) return;
             if (victim.role != Role.Runner || victim.tagged) return;
             // the client only lets you tag within the reach, check it here too (with a lot of room for ping)
@@ -101,6 +102,35 @@ namespace Tag
                 return;
             }
             Tagged(tagger, victim);
+        }
+
+        static readonly Dictionary<ushort, DateTime> nextSlap = new Dictionary<ushort, DateTime>();
+        const double SlapCooldown = 0.8;
+
+        /// <summary>
+        /// A runner clicked another runner (or anyone clicked anyone outside a round): slap them away from you.
+        /// Only the one who gets slapped moves, like getting hit by a weaker shotgun blast.
+        /// </summary>
+        static bool TrySlap(Player from, Player victim)
+        {
+            bool playing = state == State.Playing;
+            bool runners = from.role == Role.Runner && !from.tagged && victim.role == Role.Runner && !victim.tagged;
+            if (playing && !runners) return false; // a tagger's click is a tag, not a slap
+            if (!Slaps || from.id == victim.id || from.spectating != 0 || victim.spectating != 0) return true;
+            if (nextSlap.TryGetValue(from.id, out var t) && t > DateTime.Now) return true;
+            if (!TickManager.netObjects.TryGetValue(from.id, out var a) || !TickManager.netObjects.TryGetValue(victim.id, out var b)) return true;
+            Vector3 d = b.pos - a.pos;
+            float dist = MathF.Sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            if (dist > ServerTagRange) return true;
+            nextSlap[from.id] = DateTime.Now.AddSeconds(SlapCooldown);
+            // straight away from the slapper, flat, plus a little lift so friction doesn't eat it
+            float flat = MathF.Sqrt(d.x * d.x + d.z * d.z);
+            Vector3 dir = flat > 0.01f ? new Vector3(d.x / flat, 0f, d.z / flat) : new Vector3(1f, 0f, 0f);
+            Vector3 impulse = new Vector3(dir.x * SlapForce, SlapForce * 0.35f, dir.z * SlapForce);
+            new MessageServerToClient.MessagePush(impulse, from.id).Send(victim.id);
+            new MessageServerToClient.MessageKillFeed($"{from.username} slapped {victim.username}").Send(victim.id);
+            new MessageServerToClient.MessageKillFeed($"{from.username} slapped {victim.username}").Send(from.id);
+            return true;
         }
 
         public static void Chat(MessageClientToServer.MessageBase_C2S _base)

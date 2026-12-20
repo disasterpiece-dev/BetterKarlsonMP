@@ -19,17 +19,18 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 - **Inventory (`U`):** a 5 slot hotbar, everything else sits in the inventory. Pick which 5 guns you carry, your layout is saved in `hotbar.txt`
 - **Weapon switching** with `1` to `5` or the scroll wheel. The hotbar sits in the bottom right and shows a picture of each actual gun model, with the one you're holding lifted and outlined
 - **Aiming:** hold right click to zoom, with lower sensitivity and tighter spread. The Sniper gets a scope.
-- **Crosshair color** setting (Settings → Crosshair tab), saved between launches
+- **Crosshair** color, thickness, gap and length (Settings → Crosshair tab), all saved between launches
 - **Player color** in FFA and Race: pick one in Settings → Player (or `playercolor #ff00aa` in the console). Everyone else sees it, saved between launches
 - **All 11 original Karlson levels** playable in multiplayer (Tutorial, Sandbox 0 to 2, Escape 0 to 3, Sky 0 to 2)
 - **New look:** server picker, pause menu, settings, inventory, hotbar, health/ammo, scoreboard, kill feed and the Tag HUD all share one dark Karlson-style theme (orange accent) and scale up on 1440p/4K screens
-- **Tag gamemode:** everyone readies up, random players become taggers, everyone spawns at the map's spawn, taggers have to click runners from up close. See [Tag](#tag-gamemode)
+- **Tag gamemode:** everyone readies up, random players become taggers, everyone spawns at the map's spawn, taggers have to click runners from up close. Nobody holds a gun, just one arm stuck out, and runners can **slap** each other away. See [Tag](#tag-gamemode)
 
 **Server**
 - Settings to **disable sliding** and **disable jumping**, live or in the config
 - **Kick**, **ban** (name + IP, saved to disk) and **chat timeout** (timed mute), from the server console or in-game as an admin
 - **Votes:** players can vote someone off (`!votekick`), and vote for a **map** or **gamemode** from a menu with map pictures (`M`), so a server with no admin online still works. Admins can turn each kind off. See [Votes](#votes)
 - **Weapons and loadouts:** admins can give and take weapons, save loadouts and make one the default, so everyone (people who join later too) only gets those guns. The inventory menu can be turned off. See [Weapons and loadouts](#weapons-and-loadouts)
+- **Admin panel (`F3`):** everything an admin can do, in one menu with switches and buttons: players (kick, ban, mute, op, give/take guns), rules, votes, weapons and loadouts, map and gamemode, the gamemode's own settings (Tag reach, timer, slaps...) and bans. See [Admin panel](#admin-panel)
 - **Admin commands in the console** (`` ` ``): type `kick bob` in the console instead of `!kick bob` in chat, the reply shows up in the console. `clearchat` wipes everyone's chat
 
 ---
@@ -100,8 +101,9 @@ What the installer does:
 | `F5` | Network stats |
 | `F` | Tag: ready / not ready |
 | `M` | Vote menu: pick a map or gamemode and start a vote (also in the pause menu) |
+| `F3` | Admin panel (admins only, also in the pause menu) |
 | `F1` / `F2` | Vote yes / no when a vote is running |
-| Left click | Tag: tag the runner you're aiming at (within the reach, 3.5m by default) |
+| Left click | Tag: tag the runner you're aiming at (within the reach, 3.5m by default). Runners clicking runners slap them |
 
 Crosshair color can also be set from the console, for example in `autoexec.txt` inside the KarlsonMP folder:
 ```
@@ -222,6 +224,7 @@ Type these into the server window **without** the `!`. As an admin in game, type
 | `players` | List online players with ID and IP |
 | `inventory on\|off` | Let players open the `U` menu (off: everyone keeps the hotbar the server gives them) |
 | `clearchat` | Wipe the chat for everyone |
+| `announce <message>` | A big message in everyone's chat |
 
 | `op <id\|name>` | Make a player admin (until they disconnect) |
 | `deop <id\|name>` | Take admin away |
@@ -236,6 +239,18 @@ Also: `map <name>`, `maps`, `gamemode <name>`, `cmds`, `exit`. Weapon commands a
 **The in-game console:** anything the client console doesn't know itself goes to the server, so admins just type `kick bob spamming` or `give all boomer` there. If a server command has the same name as a client one (like `exit` or `cmds`), put `sv` in front: `sv cmds`. Non-admins get told they're not an admin. Players can use it too for their own stuff (`votemap sky0`, `color #ff0000`).
 In-game admin only: `!o <message>` (announcement), `!help`.
 Anyone (FFA): `!rs` resets your own score.
+
+### Admin panel
+Admins press **`F3`** in game (or ADMIN PANEL in the pause menu). It has:
+
+- **Players:** everyone online, with ADMIN / MUTED tags. Pick one to kick or ban them (with a reason), mute them for 30s / 5m / 1h, make them admin, and give or take each gun (lit = they have it) or hand them a saved loadout.
+- **Rules:** switches for sliding, jumping, the inventory menu and each kind of vote, cancel a running vote, send an announcement, clear everyone's chat.
+- **Weapons** (FFA / Race): give or take a gun from everyone, saved loadouts (make default, give to all, delete), and a builder for new ones.
+- **Map & mode:** change the map or gamemode right away, no vote.
+- **Gamemode settings:** whatever the gamemode offers. Tag has start/stop round, taggers, round length, head start, reach, hitbox, x-ray, slaps and slap force.
+- **Bans:** the ban list with UNBAN buttons, and banning someone who's offline by name or IP.
+
+Kick, ban, making someone admin, clearing the chat and switching gamemode ask for a second click (the button says SURE?). The panel just runs the normal commands for you, so it can't do anything an admin couldn't already type, and the server's reply shows in the bottom left. Gamemode makers can add their own rows by overriding `AdminSettings` (see `ServerNET_CORE/GamemodeApi/Gamemode.cs`).
 
 ### Votes
 Players can vote on three things, so the server still works when no admin is online:
@@ -289,7 +304,9 @@ Set `gamemode=Tag` in `config` (or `gamemode Tag` in the console, `!gamemode Tag
 4. **Playing:** taggers left click a runner they're aiming at, within 3.5 m (`tagreach`), to tag them. You don't need pixel perfect aim, and `taghitbox` makes runners easier to hit. Tagged runners become spectators. The time left is shown at the top center, with your role (**TAGGER** / **RUNNER**) under it the whole round. Nametags and player models are red for taggers and blue for runners. Taggers see runners through walls as a blue see-through silhouette (only the parts that are hidden behind something get it; turn it off with `tagxray off`).
 5. **End:** taggers win if they tag every runner before the time runs out. Runners win if at least one of them is still free when it does (or if all taggers leave). After 6 seconds everyone goes back to the lobby and has to ready up again.
 
-People who join mid-round spectate until the next one. Falling off the map puts you back at the spawn. Nobody has guns in Tag.
+People who join mid-round spectate until the next one. Falling off the map puts you back at the spawn. Nobody has guns in Tag: other players just have one arm stuck straight out in front of them.
+
+**Slapping:** runners can left click another runner within the reach to slap them. Only the one who gets slapped moves: they get knocked away from you (and a bit up), like a weaker shotgun blast. In the lobby and between rounds anyone can slap anyone. One slap every 0.8 seconds, and the kill feed says who slapped who. A tagger's click is always a tag, never a slap.
 
 | Console | In game (admin) | What it does |
 |---|---|---|
@@ -299,6 +316,8 @@ People who join mid-round spectate until the next one. Falling off the map puts 
 | `taghitbox <multiplier>` | `!taghitbox ...` | Makes runners' hitbox bigger for tagging: 1 = normal, 2 = twice as wide and tall (default 1, 0.1 to 10). Only for tagging, it doesn't change collisions. Applies right away |
 | `tagheadstart <seconds>` | `!tagheadstart ...` | How long taggers are frozen at the start so runners can get away (default 5, 0 to 120). From the next round |
 | `tagxray on\|off` | `!tagxray ...` | Taggers see runners through walls (default on). Applies right away |
+| `tagslap on\|off` | `!tagslap ...` | Runners can slap each other (default on) |
+| `tagslapforce <0-200>` | `!tagslapforce ...` | How hard a slap pushes (default 22, the shotgun is 42) |
 | `tagstart` | `!tagstart` | Start a round now, without waiting for everyone to be ready |
 | `tagstop` | `!tagstop` | Stop the current round |
 | `tagstatus` | `!tagstatus` | Show the settings and the round state |
@@ -437,6 +456,7 @@ How the updater keeps this safe: it only talks to GitHub over HTTPS **with** cer
 - Every new network field is optional and appended at the end of existing packets, so mixed versions don't crash each other.
 - Sliding/jumping restrictions are enforced by the client. A cheater with a hacked client can get around them, same as anything else in KarlsonMP, since the game trusts the client.
 - **Other players see the gun you're holding** (C2S 11 / S2C 31, the server remembers everyone's current gun and sends it to people who join later). Every gun is drawn exactly where the default pistol sits: same hand, same rotation, its middle on the pistol's middle, so it doesn't matter where a model's pivot is. It's a plain model with no game scripts on it, so nothing can drag it around. Each model has a built-in length compared to the pistol (AK and shotguns about 2.2x, Uzi 1.3x, and so on, see `LengthVsPistol` in `KarlsonMP/Player.cs`). On top of that, an optional extra nudge and size multiplier come from the server's weapon list (the last two values on each weapon in `ServerNET_CORE/Loadouts.cs`: offset in meters right/up/forward, and a size multiplier). They also see your grapple rope (C2S 12 / S2C 32, sent only when it attaches, moves or lets go, so it costs basically nothing). They don't see your muzzle flash. Boomer explosions are relayed too (C2S 10 / S2C 30). Official clients get the old-style weapons on a modded server: no Boomer explosions, the grappler probably shows up as a broken gun, and they cycle through all 9 with no inventory.
+- **Tag slaps** use a new packet, S2C 36 (push: an impulse on your rigidbody), which older clients ignore. The **admin panel** gets the server state in the `Admin` gamerule, only sent to admins.
 - **Player colors** reuse the old colorPlayer packet (S2C 15) with a `#rrggbb` value. Older clients ignore colors they don't know.
 - **Console commands** travel as chat messages starting with the invisible character U+0001 (both ways), only when the server sent `RemoteConsole=1`, so they never show up as chat on an older server.
 - **Tag** uses new packets: C2S 14 (tag a player), S2C 34 (freeze), S2C 35 (nametag color), the `TagMode` / `TagReach` / `TagHitbox` / `TagXRay` / `TagHud` gamerules (and, in every gamemode, `Vote` for the vote panel, `VoteTypes` / `MapList` / `ModeList` / `CurMap` / `CurMode` for the vote menu, `Inventory`, `PlayerColors`, `ClearChat` and `RemoteConsole`) (`TagHud` carries the round state so the client draws the timer and role itself; older clients still get the old text HUD) and a spawn marker (`y = -99997`) that means "the level's own start point". (There's also an unused `y = -99998` marker for seeded random points on the nav mesh, from an earlier version.) Official clients can't tag, don't freeze and spawn in the void on the original levels, so Tag needs the modded client.

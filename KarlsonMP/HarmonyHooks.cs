@@ -474,6 +474,7 @@ namespace KarlsonMP
             AllowInventory = true;
             KMP_Console.RemoteAvailable = false;
             PlayerColors.Reset();
+            AdminMenu.Reset();
         }
 
         public static void SetAllowInventory(bool allow)

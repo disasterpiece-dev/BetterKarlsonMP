@@ -93,6 +93,7 @@ namespace KarlsonMP
         public const ushort rocket = 33; // another player fired a boomer rocket (start + velocity, we fly it ourselves)
         public const ushort freeze = 34; // stop moving for N seconds (Tag intermission), 0 = unfreeze
         public const ushort nametagColor = 35; // color of someone's nametag ("" = default)
+        public const ushort push = 36; // impulse on our rigidbody (Tag slaps)
     }
     public static class Packet_C2S
     {
@@ -434,6 +435,7 @@ namespace KarlsonMP
             {
                 foreach (var line in msg.Substring(1).Split('\n'))
                     KMP_Console.Log("<color=#ffb070>" + line + "</color>", true);
+                AdminMenu.OnReply(msg.Substring(1));
                 return;
             }
             PlaytimeLogic.AddChat(msg);
@@ -664,6 +666,17 @@ namespace KarlsonMP
             Inventory.SpawnExplosion(pos, radius);
         }
 
+        [MessageHandler(Packet_S2C.push)]
+        public static void Push(Message message)
+        {
+            Vector3 impulse = new Vector3(message.GetFloat(), message.GetFloat(), message.GetFloat());
+            if (impulse.magnitude > 300f) impulse = impulse.normalized * 300f;
+            if (PlayerMovement.Instance == null || PlaytimeLogic.spectatingId != -1) return;
+            var rb = PlayerMovement.Instance.GetRb();
+            if (rb == null || rb.isKinematic) return;
+            rb.AddForce(impulse, ForceMode.Impulse); // same as the shotgun's recoil
+        }
+
         [MessageHandler(Packet_S2C.freeze)]
         public static void Freeze(Message message)
         {
@@ -715,6 +728,9 @@ namespace KarlsonMP
                         break;
                     case "PlayerColors":
                         PlayerColors.SetServerTakesColors(value == "1");
+                        break;
+                    case "Admin":
+                        AdminMenu.SetState(value);
                         break;
                     case "ClearChat":
                         PlaytimeLogic.ClearChat();

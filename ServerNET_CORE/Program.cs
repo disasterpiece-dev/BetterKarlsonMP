@@ -69,6 +69,7 @@ namespace ServerKMP
                     Update();
                     GamemodeManager.SafeCall(GamemodeManager.currentGamemode!.ServerTick);
                     try { Votes.Tick(); } catch (Exception e) { Console.WriteLine("[ERROR] votes: " + e); }
+                    try { AdminPanel.Tick(); } catch (Exception e) { Console.WriteLine("[ERROR] admin panel: " + e); }
 
                     // run scheduled tasks
                     foreach (var x in KMP_TaskScheduler.scheduledTasks)

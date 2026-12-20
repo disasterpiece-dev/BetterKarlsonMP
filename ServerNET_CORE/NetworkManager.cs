@@ -98,6 +98,7 @@ namespace ServerKMP
             Votes.OnLeave(e.Client.Id);
             Loadouts.Forget(e.Client.Id);
             PlayerColors.Forget(e.Client.Id);
+            AdminPanel.Forget(e.Client.Id);
         }
 
         public static void Update()
@@ -149,6 +150,7 @@ namespace ServerKMP
         public const ushort rocket = 33; // another player fired a boomer rocket (clients fly it themselves)
         public const ushort freeze = 34; // freeze / unfreeze the client's movement (seconds, 0 = unfreeze)
         public const ushort nametagColor = 35; // color of a player's nametag ("" = default)
+        public const ushort push = 36; // knock the client around (impulse on its rigidbody, like the shotgun's recoil), Tag slaps
     }
     public static class Packet_C2S
     {

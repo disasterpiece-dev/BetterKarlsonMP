@@ -1,4 +1,4 @@
-using Riptide;
+﻿using Riptide;
 using Riptide.Transports.Udp;
 using ServerKMP.GamemodeApi;
 using System;
@@ -329,6 +329,14 @@ namespace ServerKMP
                 }
                 case "clearchat":
                     return ClearChat(by);
+                case "announce":
+                {
+                    if (args.Length < 2) return "Usage: announce <message> - a big message in everyone's chat";
+                    string msg = rest(1).Replace("<", "<<i></i>");
+                    new MessageServerToClient.MessageChatMessage($"<size=22><color=#ff7a1a><b>(!)</b></color> <b>{msg}</b></size>").SendToAll();
+                    Console.WriteLine($"[ANNOUNCE] {by}: {msg}");
+                    return "Announced.";
+                }
                 case "inventory":
                 {
                     if (args.Length != 2 || ParseOnOff(args[1]) == null) return $"Usage: inventory <on|off> (currently {(Config.ALLOW_INVENTORY ? "on" : "off")}) - lets players open the U menu to change their hotbar";
@@ -347,6 +355,6 @@ namespace ServerKMP
             return null;
         }
 
-        public static readonly string[] CommandNames = { "kick", "ban", "unban", "bans", "timeout", "mute", "untimeout", "unmute", "slide", "jump", "inventory", "clearchat", "players" };
+        public static readonly string[] CommandNames = { "kick", "ban", "unban", "bans", "timeout", "mute", "untimeout", "unmute", "slide", "jump", "inventory", "clearchat", "announce", "players" };
     }
 }

@@ -46,7 +46,9 @@ namespace Tag
         public static float Hitbox = 1f;    // runner hitbox size multiplier (taghitbox)
         public static int HeadStart = 5;    // seconds the taggers are frozen at the start (tagheadstart)
         public static bool XRay = true;     // taggers see runners through walls (tagxray)
-        public static readonly string[] TagCommands = { "taggers", "tagtime", "tagreach", "taghitbox", "tagheadstart", "tagxray", "tagstart", "tagstop", "tagstatus" };
+        public static bool Slaps = true;    // runners can slap each other away (tagslap)
+        public static float SlapForce = 22f; // impulse of a slap; the shotgun's is 42 (tagslapforce)
+        public static readonly string[] TagCommands = { "taggers", "tagtime", "tagreach", "taghitbox", "tagheadstart", "tagxray", "tagslap", "tagslapforce", "tagstart", "tagstop", "tagstatus" };
         private const string SettingsFile = "tag_settings";
 
         public static void LoadSettings()
@@ -64,13 +66,15 @@ namespace Tag
                     if (kv[0].Trim() == "hitbox" && float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float h)) Hitbox = Math.Clamp(h, 0.1f, 10f);
                     if (kv[0].Trim() == "headstart" && int.TryParse(kv[1], out int hs)) HeadStart = Math.Clamp(hs, 0, 120);
                     if (kv[0].Trim() == "xray") XRay = kv[1].Trim() != "0";
+                    if (kv[0].Trim() == "slap") Slaps = kv[1].Trim() != "0";
+                    if (kv[0].Trim() == "slapforce" && float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sf)) SlapForce = Math.Clamp(sf, 0f, 200f);
                 }
             }
             catch (Exception e) { Console.WriteLine("[Tag] couldn't read settings: " + e.Message); }
         }
         public static void SaveSettings()
         {
-            try { File.WriteAllText(SettingsFile, FormattableString.Invariant($"taggers={TaggerCount}\ntime={RoundSeconds}\nreach={Reach}\nhitbox={Hitbox}\nheadstart={HeadStart}\nxray={(XRay ? 1 : 0)}\n")); }
+            try { File.WriteAllText(SettingsFile, FormattableString.Invariant($"taggers={TaggerCount}\ntime={RoundSeconds}\nreach={Reach}\nhitbox={Hitbox}\nheadstart={HeadStart}\nxray={(XRay ? 1 : 0)}\nslap={(Slaps ? 1 : 0)}\nslapforce={SlapForce}\n")); }
             catch (Exception e) { Console.WriteLine("[Tag] couldn't save settings: " + e.Message); }
         }
 
@@ -159,6 +163,20 @@ namespace Tag
 
         // ---------------- console ----------------
         public override IEnumerable<string> ConsoleCommands => TagCommands;
+
+        public override IEnumerable<AdminSetting> AdminSettings => new[]
+        {
+            AdminSetting.Button(state == State.Lobby ? "Start round now" : "Stop round", state == State.Lobby ? "tagstart" : "tagstop",
+                state == State.Lobby ? "skips the ready check (needs 2 players)" : $"round running, {FormatTime(SecondsLeft())} left"),
+            AdminSetting.Number("Taggers per round", "taggers", TaggerCount, 1, 10, 1, "from the next round"),
+            AdminSetting.Number("Round length (s)", "tagtime", RoundSeconds, 30, 1800, 30, "from the next round"),
+            AdminSetting.Number("Head start (s)", "tagheadstart", HeadStart, 0, 60, 1, "how long taggers stay frozen"),
+            AdminSetting.Number("Tag reach (m)", "tagreach", Reach, 0.5f, 15f, 0.5f, "how far taggers can tag"),
+            AdminSetting.Number("Runner hitbox (x)", "taghitbox", Hitbox, 0.5f, 5f, 0.25f, "bigger = easier to tag"),
+            AdminSetting.Toggle("Taggers see through walls", "tagxray", XRay),
+            AdminSetting.Toggle("Runners can slap", "tagslap", Slaps, "click another runner to knock them away"),
+            AdminSetting.Number("Slap force", "tagslapforce", SlapForce, 0f, 100f, 2f, "the shotgun is 42"),
+        };
         public override bool OnConsoleCommand(string[] args)
         {
             if (!TagCommands.Contains(args[0].ToLower())) return false;
@@ -221,6 +239,20 @@ namespace Tag
                     SaveSettings();
                     SendXRay();
                     return $"Taggers see runners through walls: {(XRay ? "on" : "off")} (right away)";
+                case "tagslap":
+                {
+                    bool? s2 = args.Length == 2 ? Moderation.ParseOnOff(args[1]) : null;
+                    if (s2 == null) return $"tagslap on|off - runners can slap each other by clicking them (now {(Slaps ? "on" : "off")})";
+                    Slaps = s2.Value;
+                    SaveSettings();
+                    return $"Slapping: {(Slaps ? "on" : "off")} (right away)";
+                }
+                case "tagslapforce":
+                    if (args.Length != 2 || !TryParseFloat(args[1], out float f) || f < 0f || f > 200f)
+                        return $"tagslapforce <0-200> - how hard a slap pushes, the shotgun is 42 (now {SlapForce:0.#})";
+                    SlapForce = f;
+                    SaveSettings();
+                    return $"Slap force: {SlapForce:0.#} (right away)";
                 case "tagstart":
                     if (state != State.Lobby) return "A round is already running.";
                     if (players.Count < 2) return "Need at least 2 players.";
@@ -232,7 +264,7 @@ namespace Tag
                     BackToLobby(true);
                     return "Round stopped.";
                 case "tagstatus":
-                    return $"State: {state}, taggers per round: {TaggerCount}, round length: {FormatTime(RoundSeconds)}, reach: {Reach:0.##}m, hitbox: {Hitbox:0.##}x, head start: {HeadStart}s, x-ray: {(XRay ? "on" : "off")}, players: {players.Count}, ready: {players.Values.Count(x => x.ready)}"
+                    return $"State: {state}, taggers per round: {TaggerCount}, round length: {FormatTime(RoundSeconds)}, reach: {Reach:0.##}m, hitbox: {Hitbox:0.##}x, head start: {HeadStart}s, x-ray: {(XRay ? "on" : "off")}, slaps: {(Slaps ? $"on ({SlapForce:0.#})" : "off")}, players: {players.Count}, ready: {players.Values.Count(x => x.ready)}"
                         + (state == State.Playing ? $", time left: {FormatTime(SecondsLeft())}, runners left: {RunnersLeft()}" : "");
             }
             return "";

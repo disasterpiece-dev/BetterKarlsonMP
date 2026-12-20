@@ -142,6 +142,8 @@ namespace KarlsonMP
                     Inventory.CloseMenu();
                 else if (VoteMenu.Open)
                     VoteMenu.Close();
+                else if (AdminMenu.Open)
+                    AdminMenu.Close();
                 else
                     ForcePause(!paused);
             }
@@ -242,7 +244,7 @@ namespace KarlsonMP
         // true while typing in chat/console, paused or in the inventory menu, so hotkeys (weapon switch etc.) don't fire
         public static bool InputBlocked => paused || chatOpened || AnyMenuOpen || (console != null && console.show);
         /// <summary>A full screen menu that needs the mouse (inventory, vote menu).</summary>
-        public static bool AnyMenuOpen => Inventory.MenuOpen || VoteMenu.Open;
+        public static bool AnyMenuOpen => Inventory.MenuOpen || VoteMenu.Open || AdminMenu.Open;
         private static string chatContent = "";
         private static string chat = "Press <b>Y</b> or <b>Enter</b> to chat.";
         static string chat_stripped = "Press <b>Y</b> or <b>Enter</b> to chat.";
@@ -315,6 +317,7 @@ namespace KarlsonMP
                     settings_speed_on = new GuiReflectionCheckbox(typeof(Debug).GetField("speedOn", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic), debugInstance, new Rect(285f, 65f, 100f, 20f), "Show Speed");
 
                     crosshairRef = GameObject.Find("/Managers (1)/UI/Game/Crosshair");
+                    Crosshair.ApplyShape();
                     crosshair_thick = new GuiSliderAndTextbox(Crosshair.SetThick, crosshairRef.transform.GetChild(0).transform.localScale.y * 100, 0, 10, new Rect(5f, 65f, 120f, 20f), new Rect(125f, 65f, 30f, 20f));
                     crosshair_gap = new GuiSliderAndTextbox(Crosshair.SetGap, -crosshairRef.transform.GetChild(0).transform.localPosition.x * 2, 0, 100, new Rect(5f, 110f, 120f, 20f), new Rect(125f, 110f, 30f, 20f));
                     crosshair_len = new GuiSliderAndTextbox(Crosshair.SetLen, crosshairRef.transform.GetChild(0).transform.localScale.x * 20, 0, 10, new Rect(5f, 155f, 120f, 20f), new Rect(125f, 155f, 30f, 20f));
@@ -487,11 +490,13 @@ namespace KarlsonMP
                 if (crosshairRef == null) return;
                 foreach (var img in crosshairRef.GetComponentsInChildren<UnityEngine.UI.Image>(true))
                     img.color = CrosshairColor;
+                ApplyShape();
             }
 
             /// <summary>Read the saved color (doesn't apply it, the crosshair might not exist yet).</summary>
             public static void LoadColor()
             {
+                LoadShape();
                 try
                 {
                     if (!System.IO.File.Exists(ColorFile)) return;
@@ -513,6 +518,7 @@ namespace KarlsonMP
             {
                 if (!colorDirty || Time.unscaledTime - colorChangedAt < 0.5f) return;
                 colorDirty = false;
+                SaveShape();
                 try
                 {
                     var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -525,35 +531,64 @@ namespace KarlsonMP
                 }
             }
 
-            public static void SetThick(float val)
+            // ---- shape (thickness / gap / length) ----
+            // null = leave the game's default. Saved in crosshair_shape.txt as "thick gap len" (same units as the sliders, - = default)
+            static float? thick, gap, len;
+            static string ShapeFile => System.IO.Path.Combine(Loader.KMP_ROOT, "crosshair_shape.txt");
+
+            public static void SetThick(float val) { thick = val; ApplyShape(); MarkDirty(); }
+            public static void SetGap(float val) { gap = val; ApplyShape(); MarkDirty(); }
+            public static void SetLen(float val) { len = val; ApplyShape(); MarkDirty(); }
+
+            static void MarkDirty()
             {
-                if (crosshairRef == null)
-                    crosshairRef = GameObject.Find("/Managers (1)/UI/Game/Crosshair");
-                val /= 100;
-                float len = crosshairRef.transform.GetChild(0).localScale.x;
-                crosshairRef.transform.GetChild(0).localScale = crosshairRef.transform.GetChild(1).localScale =
-                crosshairRef.transform.GetChild(2).localScale = crosshairRef.transform.GetChild(3).localScale = new Vector3(len, val, 1f);
+                colorDirty = true; // saves color and shape together
+                colorChangedAt = Time.unscaledTime;
             }
 
-            public static void SetGap(float val)
+            /// <summary>Put the saved thickness / gap / length on the crosshair (call when a level loads).</summary>
+            public static void ApplyShape()
             {
                 if (crosshairRef == null)
                     crosshairRef = GameObject.Find("/Managers (1)/UI/Game/Crosshair");
-                val /= 2;
-                crosshairRef.transform.GetChild(0).localPosition = new Vector3(-val, 0, 0);
-                crosshairRef.transform.GetChild(1).localPosition = new Vector3(val, 0, 0);
-                crosshairRef.transform.GetChild(2).localPosition = new Vector3(0, val, 0);
-                crosshairRef.transform.GetChild(3).localPosition = new Vector3(0, -val, 0);
+                if (crosshairRef == null || crosshairRef.transform.childCount < 4) return;
+                var tr = crosshairRef.transform;
+                Vector3 cur = tr.GetChild(0).localScale;
+                var scale = new Vector3(len.HasValue ? len.Value / 20f : cur.x, thick.HasValue ? thick.Value / 100f : cur.y, 1f);
+                for (int i = 0; i < 4; i++) tr.GetChild(i).localScale = scale;
+                if (gap.HasValue)
+                {
+                    float g = gap.Value / 2f;
+                    tr.GetChild(0).localPosition = new Vector3(-g, 0, 0);
+                    tr.GetChild(1).localPosition = new Vector3(g, 0, 0);
+                    tr.GetChild(2).localPosition = new Vector3(0, g, 0);
+                    tr.GetChild(3).localPosition = new Vector3(0, -g, 0);
+                }
             }
 
-            public static void SetLen(float val)
+            static string F(float? v) => v.HasValue ? v.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-";
+            static float? P(string s) => float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : (float?)null;
+
+            static void LoadShape()
             {
-                if (crosshairRef == null)
-                    crosshairRef = GameObject.Find("/Managers (1)/UI/Game/Crosshair");
-                val /= 20;
-                float thick = crosshairRef.transform.GetChild(0).localScale.y;
-                crosshairRef.transform.GetChild(0).localScale = crosshairRef.transform.GetChild(1).localScale =
-                crosshairRef.transform.GetChild(2).localScale = crosshairRef.transform.GetChild(3).localScale = new Vector3(val, thick, 1f);
+                try
+                {
+                    if (!System.IO.File.Exists(ShapeFile)) return;
+                    var parts = System.IO.File.ReadAllText(ShapeFile).Trim().Split(' ');
+                    if (parts.Length != 3) return;
+                    thick = P(parts[0]); gap = P(parts[1]); len = P(parts[2]);
+                }
+                catch (Exception e) { KMP_Console.Log("[Crosshair] Couldn't load saved size: " + e.Message); }
+            }
+
+            static void SaveShape()
+            {
+                try
+                {
+                    if (thick.HasValue || gap.HasValue || len.HasValue)
+                        System.IO.File.WriteAllText(ShapeFile, $"{F(thick)} {F(gap)} {F(len)}");
+                }
+                catch (Exception e) { KMP_Console.Log("[Crosshair] Couldn't save size: " + e.Message); }
             }
         }
 
@@ -700,6 +735,8 @@ namespace KarlsonMP
             y += bh + gap;
             if (pauseState > 4 && VoteMenu.Available && KmpUI.Button(new Rect(x, y, bw, bh), "VOTE MAP / MODE")) VoteMenu.Toggle();
             if (VoteMenu.Available) y += bh + gap;
+            if (pauseState > 4 && AdminMenu.IsAdmin && KmpUI.Button(new Rect(x, y, bw, bh), "ADMIN PANEL (F3)")) AdminMenu.Toggle();
+            if (AdminMenu.IsAdmin) y += bh + gap;
             y += U(16);
             if (pauseState > 2 && KmpUI.Button(new Rect(x, y, bw, bh), "DISCONNECT")) DisconnectToBrowser();
             y += bh + gap;
@@ -741,6 +778,7 @@ namespace KarlsonMP
             TagMode.Reset();
             VoteHud.Reset();
             VoteMenu.Reset();
+            AdminMenu.Reset();
             FileHandler.Reset();
         }
 

@@ -131,6 +131,11 @@ namespace ServerKMP
 
         public static void Forget(ushort id) => held.Remove(id);
 
+        // for the admin panel
+        public static IReadOnlyList<string> HeldOf(ushort id) => held.TryGetValue(id, out var l) ? l : (IReadOnlyList<string>)Array.Empty<string>();
+        public static IEnumerable<KeyValuePair<string, List<string>>> SavedLoadouts => saved;
+        public static string? DefaultName => defaultName;
+
         // ---------------- commands ----------------
         public static readonly string[] CommandNames = { "give", "take", "loadout", "weapons" };
 

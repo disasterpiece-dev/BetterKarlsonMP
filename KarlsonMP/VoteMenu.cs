@@ -28,6 +28,8 @@ namespace KarlsonMP
         public static bool ModeVotes => modeOn;
         public static bool KickVotes => kickOn;
         public static bool Available => mapOn || modeOn;
+        public static string[] Maps => maps;
+        public static string[] Modes => modes;
 
         // ---------------- server state ----------------
 

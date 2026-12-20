@@ -32,6 +32,47 @@ namespace KarlsonMP
         }
     }
 
+    /// <summary>
+    /// Tag: other players hold no gun, just one arm stuck straight out in front of them (90 degrees from the body).
+    /// Done after the animator each frame by turning the arm bones so they point where the model faces,
+    /// so it works whatever way the bones are set up.
+    /// </summary>
+    public class TagPose : MonoBehaviour
+    {
+        public Player owner;
+        Transform upper, lower, hand;
+        bool wasTag;
+
+        void Start()
+        {
+            const string arm = "Armature/Hips.Control/Hips/Waist/Torso/LeftShoulderJoint/Shoulder.L/UpperArm.L";
+            upper = transform.Find(arm);
+            lower = transform.Find(arm + "/LowerArm.L");
+            hand = transform.Find(arm + "/LowerArm.L/Hand.L");
+        }
+
+        void LateUpdate()
+        {
+            bool tag = TagMode.Enabled;
+            if (owner != null && (tag || wasTag)) owner.SetGunHidden(tag);
+            wasTag = tag;
+            if (!tag || upper == null || lower == null || hand == null) return;
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) return;
+            forward.Normalize();
+            Point(upper, lower.position, forward);
+            Point(lower, hand.position, forward);
+        }
+
+        static void Point(Transform bone, Vector3 child, Vector3 dir)
+        {
+            Vector3 now = child - bone.position;
+            if (now.sqrMagnitude < 1e-6f) return;
+            bone.rotation = Quaternion.FromToRotation(now.normalized, dir) * bone.rotation;
+        }
+    }
+
     /// <summary>Draws another player's grapple rope from their gun to the point they're hanging off.</summary>
     public class RemoteRope : MonoBehaviour
     {
@@ -167,6 +208,7 @@ namespace KarlsonMP
             }
             nametagShown = PlaytimeLogic.showNametags;
             PlayerColors.Apply(this);
+            if (player != null) player.AddComponent<TagPose>().owner = this;
             if (pendingHeld.TryGetValue(_id, out var held))
             {
                 pendingHeld.Remove(_id);
@@ -219,6 +261,12 @@ namespace KarlsonMP
             public float handScale; // extra size multiplier in the hand
         }
         public static readonly Dictionary<ushort, HeldInfo> pendingHeld = new Dictionary<ushort, HeldInfo>();
+        /// <summary>Tag: nothing in their hand.</summary>
+        public void SetGunHidden(bool hidden)
+        {
+            if (heldGun != null && heldGun.activeSelf == hidden) heldGun.SetActive(!hidden);
+        }
+
         private GameObject heldGun; // what's drawn in their hand right now (the default pistol, or a plain model on top of its spot)
         private GameObject defaultPistol; // the gun that always looked right: never moved, only hidden
         private string heldKey = "pistol";

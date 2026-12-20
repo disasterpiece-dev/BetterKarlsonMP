@@ -391,6 +391,15 @@ namespace ServerKMP.GamemodeApi
                 RiptideMessage.Add(color);
             }
         }
+        public class MessagePush : MessageBase_S2C
+        {
+            /// <summary>Push the player: an impulse on their rigidbody (the shotgun's recoil is 7 per pellet, 42 a shot). Older clients ignore it.</summary>
+            public MessagePush(Vector3 impulse, ushort by)
+            {
+                RiptideMessage = Message.Create(MessageSendMode.Reliable, Packet_S2C.push);
+                RiptideMessage.Add(impulse.x).Add(impulse.y).Add(impulse.z).Add(by);
+            }
+        }
         public class MessageFreeze : MessageBase_S2C
         {
             /// <summary>Freeze the player's movement for this many seconds (they can still look around). 0 unfreezes.</summary>
