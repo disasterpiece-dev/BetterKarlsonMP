@@ -64,7 +64,8 @@ namespace KarlsonMP
             try
             {
                 model.transform.position = StudioPos;
-                model.transform.rotation = Quaternion.identity;
+                // same rotation the gun has in your hands (Inventory.Equip): barrel forward (+z), right side up
+                model.transform.rotation = Quaternion.Euler(0f, 90f, 179f);
                 SetLayer(model, IconLayer);
                 foreach (var r in model.GetComponentsInChildren<Renderer>(true))
                 {
@@ -72,23 +73,20 @@ namespace KarlsonMP
                     r.receiveShadows = false;
                 }
 
-                var renderers = model.GetComponentsInChildren<Renderer>();
-                if (renderers.Length == 0) return null;
-                Bounds b = renderers[0].bounds;
-                foreach (var r in renderers) b.Encapsulate(r.bounds);
-                if (b.size.sqrMagnitude < 1e-8f) return null;
+                // only real, visible meshes count for the framing (the grappler's disabled rope renderer sits at 0,0,0)
+                Bounds b = new Bounds();
+                bool any = false;
+                foreach (var r in model.GetComponentsInChildren<Renderer>())
+                {
+                    if (!r.enabled || !(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                }
+                if (!any || b.size.sqrMagnitude < 1e-8f) return null;
 
-                // side view with the barrel pointing right: the barrel is the longer of x / z, the muzzle is where the tip is
-                Transform tip = model.transform.Find("tip");
-                Vector3 tipPos = tip != null ? tip.position : b.center;
-                bool alongZ = b.size.z >= b.size.x;
-                float side = alongZ ? Mathf.Sign((tipPos.z - b.center.z) == 0f ? 1f : tipPos.z - b.center.z)
-                                    : Mathf.Sign((tipPos.x - b.center.x) == 0f ? 1f : tipPos.x - b.center.x);
-                float length = alongZ ? b.size.z : b.size.x;
+                // side view from the right: the barrel points right, the grip down
+                float length = b.size.z;
                 float dist = b.extents.magnitude * 4f + 1f;
-                Vector3 camDir = alongZ ? Vector3.right * side : Vector3.back * side; // where the camera sits, seen from the gun
-                // a little from above and in front, so it doesn't look flat
-                camDir = (camDir + Vector3.up * 0.25f).normalized;
+                Vector3 camDir = (Vector3.right + Vector3.up * 0.18f + Vector3.back * 0.12f).normalized;
 
                 cam = new GameObject("KMP Icon Camera");
                 cam.transform.position = b.center + camDir * dist;
@@ -97,7 +95,7 @@ namespace KarlsonMP
                 c.enabled = false;
                 c.orthographic = true;
                 float aspect = (float)Width / Height;
-                c.orthographicSize = Mathf.Max(b.size.y * 0.5f + length * 0.1f, length / aspect * 0.5f) * 1.12f;
+                c.orthographicSize = Mathf.Max(b.size.y * 0.5f, Mathf.Max(length, b.size.x) / aspect * 0.5f) * 1.15f;
                 c.nearClipPlane = 0.01f;
                 c.farClipPlane = dist * 2f + length * 2f;
                 c.cullingMask = 1 << IconLayer;
@@ -108,7 +106,7 @@ namespace KarlsonMP
                 c.useOcclusionCulling = false;
 
                 light = new GameObject("KMP Icon Light");
-                light.transform.rotation = Quaternion.LookRotation((-camDir + Vector3.down * 0.6f + Vector3.forward * 0.3f).normalized);
+                light.transform.rotation = Quaternion.LookRotation((Vector3.left + Vector3.down * 0.7f + Vector3.forward * 0.4f).normalized);
                 var l = light.AddComponent<Light>();
                 l.type = LightType.Directional;
                 l.intensity = 1.15f;

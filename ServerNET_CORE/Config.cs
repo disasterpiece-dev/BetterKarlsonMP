@@ -41,6 +41,9 @@ namespace ServerKMP
                     case "allow_jump":
                         ALLOW_JUMP = ParseBool(split[1]);
                         break;
+                    case "allow_inventory":
+                        ALLOW_INVENTORY = ParseBool(split[1]);
+                        break;
                     case "votekick":
                         VoteKick.Enabled = ParseBool(split[1]);
                         break;
@@ -60,6 +63,7 @@ namespace ServerKMP
         public static string MOTD = "<MOTD>";
         public static bool ALLOW_SLIDE = true;
         public static bool ALLOW_JUMP = true;
+        public static bool ALLOW_INVENTORY = true;
 
         private static bool ParseBool(string s)
         {

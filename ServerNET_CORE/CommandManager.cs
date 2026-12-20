@@ -44,6 +44,9 @@ namespace ServerKMP
             // moderation + movement rules (shared with in-game admin commands)
             foreach (var name in Moderation.CommandNames)
                 commands.Add(name, (args) => Console.WriteLine(Moderation.HandleCommand(args, "Console")));
+            // weapons + loadouts
+            foreach (var name in Loadouts.CommandNames)
+                commands.Add(name, (args) => Console.WriteLine(Loadouts.HandleCommand(args)));
 
             // admins: they can use every console command from chat with ! in front
             commands.Add("op", (args) =>

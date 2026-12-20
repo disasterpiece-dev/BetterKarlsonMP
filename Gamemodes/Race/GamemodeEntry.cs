@@ -117,6 +117,8 @@ namespace Race
                     }, Vector3.Parse(tpzone.Item1)));
                 }
         }
+        public override bool UsesLoadouts => true;
+
         public override void OnAdminChanged(ushort id, bool admin)
         {
             if (!players.ContainsKey(id)) return;

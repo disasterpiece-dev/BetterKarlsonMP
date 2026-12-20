@@ -716,6 +716,9 @@ namespace KarlsonMP
                     case "AllowJump":
                         MovementRules.AllowJump = value == "1";
                         break;
+                    case "Inventory":
+                        MovementRules.SetAllowInventory(value != "0");
+                        break;
                     case "TagReach":
                         if (float.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float reach))
                             TagMode.Reach = Mathf.Clamp(reach, 0.5f, 50f);

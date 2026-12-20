@@ -464,11 +464,20 @@ namespace KarlsonMP
     {
         public static bool AllowSlide { get; private set; } = true;
         public static bool AllowJump = true;
+        /// <summary>False if an admin disabled the U inventory menu (gamerule Inventory).</summary>
+        public static bool AllowInventory { get; private set; } = true;
 
         public static void Reset()
         {
             SetAllowSlide(true);
             AllowJump = true;
+            AllowInventory = true;
+        }
+
+        public static void SetAllowInventory(bool allow)
+        {
+            AllowInventory = allow;
+            if (!allow && Inventory.MenuOpen) Inventory.CloseMenu();
         }
 
         public static void SetAllowSlide(bool allow)

@@ -215,7 +215,16 @@ namespace ServerKMP
             => new MessageServerToClient.MessageGamerules()
                 .AddRule(MessageServerToClient.MessageGamerules.Rules.AllowSlide, Config.ALLOW_SLIDE ? "1" : "0")
                 .AddRule(MessageServerToClient.MessageGamerules.Rules.AllowJump, Config.ALLOW_JUMP ? "1" : "0")
+                .AddRule(MessageServerToClient.MessageGamerules.Rules.Inventory, Config.ALLOW_INVENTORY ? "1" : "0")
                 .Compile();
+
+        public static string SetInventory(bool allow)
+        {
+            Config.ALLOW_INVENTORY = allow;
+            MovementRules().SendToAll();
+            Announce("The inventory (U) is now " + (allow ? "enabled" : "disabled"));
+            return "Inventory " + (allow ? "enabled" : "disabled") + ".";
+        }
 
         public static string SetSlide(bool allow)
         {
@@ -307,6 +316,11 @@ namespace ServerKMP
                     if (args.Length != 2 || ParseOnOff(args[1]) == null) return $"Usage: jump <on|off> (currently {(Config.ALLOW_JUMP ? "on" : "off")})";
                     return SetJump(ParseOnOff(args[1])!.Value);
                 }
+                case "inventory":
+                {
+                    if (args.Length != 2 || ParseOnOff(args[1]) == null) return $"Usage: inventory <on|off> (currently {(Config.ALLOW_INVENTORY ? "on" : "off")}) - lets players open the U menu to change their hotbar";
+                    return SetInventory(ParseOnOff(args[1])!.Value);
+                }
                 case "players":
                 {
                     if (NetworkManager.registeredOnGamemode.Count == 0) return "No players online.";
@@ -320,6 +334,6 @@ namespace ServerKMP
             return null;
         }
 
-        public static readonly string[] CommandNames = { "kick", "ban", "unban", "bans", "timeout", "mute", "untimeout", "unmute", "slide", "jump", "players" };
+        public static readonly string[] CommandNames = { "kick", "ban", "unban", "bans", "timeout", "mute", "untimeout", "unmute", "slide", "jump", "inventory", "players" };
     }
 }

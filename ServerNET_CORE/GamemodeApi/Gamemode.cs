@@ -22,5 +22,7 @@ namespace ServerKMP.GamemodeApi
         public virtual IEnumerable<string> ConsoleCommands => Array.Empty<string>();
         /// <summary>The console made someone admin ('op') or took it away ('deop'). Give/take the gamemode's admin rights.</summary>
         public virtual void OnAdminChanged(ushort id, bool admin) { }
+        /// <summary>True if players get weapons through Loadouts (so give / take / loadout work).</summary>
+        public virtual bool UsesLoadouts => false;
     }
 }

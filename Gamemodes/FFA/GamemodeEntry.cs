@@ -62,6 +62,8 @@ namespace FFA
             GamemodeEntry.UpdateScoreboard();
         }
 
+        public override bool UsesLoadouts => true;
+
         public override void OnAdminChanged(ushort id, bool admin)
         {
             if (!players.ContainsKey(id)) return;

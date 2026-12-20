@@ -96,6 +96,7 @@ namespace ServerKMP
                 GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.OnPlayerDisconnect(e.Client.Id));
             }
             VoteKick.OnLeave(e.Client.Id);
+            Loadouts.Forget(e.Client.Id);
         }
 
         public static void Update()

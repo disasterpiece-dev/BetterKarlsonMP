@@ -1008,6 +1008,7 @@ namespace KarlsonMP
             if (MenuOpen) { CloseMenu(); return; }
             // don't open while typing / paused, and only while actually in a game
             if (PlaytimeLogic.InputBlocked || !ClientHandle.PlayerList) return;
+            if (!MovementRules.AllowInventory) { PlaytimeLogic.AddChat("<color=#ff7a1a>The inventory is disabled on this server.</color>"); return; }
             if (weapons == null || weapons.Count == 0) return;
             MenuOpen = true;
             menuSelHotbar = -1;
@@ -1241,7 +1242,8 @@ namespace KarlsonMP
             float U(float v) => KmpUI.U(v);
             Rect bar = HotbarRect();
             float sw = U(SlotW), sh = U(SlotH);
-            GUI.Label(new Rect(bar.x, bar.y - U(SlotLift) - U(22), bar.width, U(18)), "<b>U</b>  INVENTORY", KmpUI.Hint);
+            if (MovementRules.AllowInventory)
+                GUI.Label(new Rect(bar.x, bar.y - U(SlotLift) - U(22), bar.width, U(18)), "<b>U</b>  INVENTORY", KmpUI.Hint);
             var keyStyle = new GUIStyle(KmpUI.Small) { fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft, fontSize = KmpUI.F(13) };
             var ammoStyle = new GUIStyle(KmpUI.Small) { fontStyle = FontStyle.Bold, alignment = TextAnchor.LowerRight, fontSize = KmpUI.F(12) };
             var fallback = new GUIStyle(KmpUI.CenterBold) { wordWrap = true, fontSize = KmpUI.F(13) };

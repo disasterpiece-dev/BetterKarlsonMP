@@ -620,6 +620,7 @@ namespace ServerKMP.GamemodeApi
                 /// Allow jumping ("1" / "0")
                 /// </summary>
                 public const string AllowJump = "AllowJump";
+                public const string Inventory = "Inventory";
                 /// <summary>
                 /// Tag gamemode on the client ("1" / "0"): left click tags a player within 3.5m, F toggles ready
                 /// </summary>

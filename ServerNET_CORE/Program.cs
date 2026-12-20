@@ -31,6 +31,7 @@ namespace ServerKMP
             CommandManager.Init();
             MapManager.Init();
             Moderation.Init();
+            Loadouts.Load();
             while (serverRunning)
             {
                 string? command = Console.ReadLine();
