@@ -20,6 +20,7 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 - **Weapon switching** with `1` to `5` or the scroll wheel. The hotbar sits in the bottom right and shows a picture of each actual gun model, with the one you're holding lifted and outlined
 - **Aiming:** hold right click to zoom, with lower sensitivity and tighter spread. The Sniper gets a scope.
 - **Crosshair color** setting (Settings → Crosshair tab), saved between launches
+- **Player color** in FFA and Race: pick one in Settings → Player (or `playercolor #ff00aa` in the console). Everyone else sees it, saved between launches
 - **All 11 original Karlson levels** playable in multiplayer (Tutorial, Sandbox 0 to 2, Escape 0 to 3, Sky 0 to 2)
 - **New look:** server picker, pause menu, settings, inventory, hotbar, health/ammo, scoreboard, kill feed and the Tag HUD all share one dark Karlson-style theme (orange accent) and scale up on 1440p/4K screens
 - **Tag gamemode:** everyone readies up, random players become taggers, everyone spawns at the map's spawn, taggers have to click runners from up close. See [Tag](#tag-gamemode)
@@ -27,7 +28,9 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 **Server**
 - Settings to **disable sliding** and **disable jumping**, live or in the config
 - **Kick**, **ban** (name + IP, saved to disk) and **chat timeout** (timed mute), from the server console or in-game as an admin
-- **Vote kick:** players can vote someone off with `!votekick <player>`, see [Vote kick](#vote-kick)
+- **Votes:** players can vote someone off (`!votekick`), and vote for a **map** or **gamemode** from a menu with map pictures (`M`), so a server with no admin online still works. Admins can turn each kind off. See [Votes](#votes)
+- **Weapons and loadouts:** admins can give and take weapons, save loadouts and make one the default, so everyone (people who join later too) only gets those guns. The inventory menu can be turned off. See [Weapons and loadouts](#weapons-and-loadouts)
+- **Admin commands in the console** (`` ` ``): type `kick bob` in the console instead of `!kick bob` in chat, the reply shows up in the console. `clearchat` wipes everyone's chat
 
 ---
 
@@ -96,7 +99,8 @@ What the installer does:
 | `` ` `` | Console |
 | `F5` | Network stats |
 | `F` | Tag: ready / not ready |
-| `F1` / `F2` | Vote yes / no when a vote kick is running |
+| `M` | Vote menu: pick a map or gamemode and start a vote (also in the pause menu) |
+| `F1` / `F2` | Vote yes / no when a vote is running |
 | Left click | Tag: tag the runner you're aiming at (within the reach, 3.5m by default) |
 
 Crosshair color can also be set from the console, for example in `autoexec.txt` inside the KarlsonMP folder:
@@ -180,8 +184,13 @@ tps=50
 allow_slide=true
 allow_jump=true
 
-#players can vote kick each other with !votekick (true/false), live with the 'votekicks' command
+#players can open the U menu to change their hotbar (true/false), live with the 'inventory' command
+allow_inventory=true
+
+#player votes (true/false), live with 'votes <kick|map|mode|all> <on|off>'
 votekick=true
+votemap=true
+votemode=true
 ```
 
 ### Admin password
@@ -198,7 +207,7 @@ printf 'yourpassword' > adminpass
 In game, type `!admin` in chat and enter the password. A wrong password kicks you.
 
 ### Commands
-Type these into the server window (console) **without** the `!`, or in game chat as an admin **with** the `!`:
+Type these into the server window **without** the `!`. As an admin in game, type them into the **console** (`` ` ``) without the `!` (the reply shows up in the console, nothing lands in chat), or in chat **with** the `!`:
 
 | Command | What it does |
 |---|---|
@@ -211,6 +220,8 @@ Type these into the server window (console) **without** the `!`, or in game chat
 | `slide on\|off` | Allow/disallow sliding (crouching) |
 | `jump on\|off` | Allow/disallow jumping |
 | `players` | List online players with ID and IP |
+| `inventory on\|off` | Let players open the `U` menu (off: everyone keeps the hotbar the server gives them) |
+| `clearchat` | Wipe the chat for everyone |
 
 | `op <id\|name>` | Make a player admin (until they disconnect) |
 | `deop <id\|name>` | Take admin away |
@@ -220,23 +231,52 @@ Type these into the server window (console) **without** the `!`, or in game chat
 
 You become admin either with `op` from the console, or by typing `!admin` in game and entering the password from `adminpass`. It lasts until you disconnect, and it survives gamemode changes.
 
-Also: `map <name>`, `maps`, `gamemode <name>`, `cmds`, `exit`.
+Also: `map <name>`, `maps`, `gamemode <name>`, `cmds`, `exit`. Weapon commands are in [Weapons and loadouts](#weapons-and-loadouts), vote commands in [Votes](#votes).
+
+**The in-game console:** anything the client console doesn't know itself goes to the server, so admins just type `kick bob spamming` or `give all boomer` there. If a server command has the same name as a client one (like `exit` or `cmds`), put `sv` in front: `sv cmds`. Non-admins get told they're not an admin. Players can use it too for their own stuff (`votemap sky0`, `color #ff0000`).
 In-game admin only: `!o <message>` (announcement), `!help`.
 Anyone (FFA): `!rs` resets your own score.
 
-### Vote kick
-Any player can start a vote with `!votekick <id|name> [reason]` (or `!vk`). Everyone votes with `!yes` / `!no`, or `F1` / `F2` on the modded client, which also shows a vote panel on the left with the votes and the time left.
+### Votes
+Players can vote on three things, so the server still works when no admin is online:
 
-- **More than half** of the players who were online when the vote started (not counting the target) have to vote yes. The starter counts as a yes.
-- A vote lasts 30 seconds and ends early once the result is certain. One vote at a time, and the same person can only start one every 90 seconds.
-- It needs at least 3 players online. Admins can't be vote kicked, and people who join during a vote can't vote on it.
-- A vote kicked player can't rejoin for **5 minutes** (blocked by name and IP). Leaving during a vote that's going against them (at least 2 yes, more yes than no) still blocks them.
+| Chat | Vote |
+|---|---|
+| `!votekick <id\|name> [reason]` (or `!vk`) | Kick someone. Needs at least 3 players, admins can't be vote kicked. A kicked player can't rejoin for **5 minutes** (name and IP), and leaving during a vote that's going against them (at least 2 yes, more yes than no) still blocks them |
+| `!votemap <map>` (or `!vm`) | Switch map. Loose names work: `!votemap escape0`, `!votemap sky 2` |
+| `!votemode <gamemode>` (or `!vg`) | Switch gamemode (anything in `Gamemodes/`) |
+
+On the modded client, **`M`** (or VOTE MAP / MODE in the pause menu) opens a menu with every map and gamemode the server has. Click one and START VOTE, or double click it.
+
+Everyone votes with `!yes` / `!no`, or `F1` / `F2`. A panel on the left shows what the vote is about, the votes and the time left.
+- **More than half** of the players who were online when the vote started have to vote yes (for kicks, not counting the target). The starter counts as a yes, so a player who's alone on the server switches straight away.
+- A vote lasts 30 seconds and ends early once the result is certain. One vote at a time. The same person can start a kick vote every 90 seconds, and a map/gamemode vote every 45.
+- People who join during a vote can't vote on it. A passed map/gamemode vote switches 3 seconds later.
+
+**About the map pictures:** I can't ship pictures of Karlson's levels with the mod (they come from the game files), so the client takes one itself: a few seconds after you spawn on a map you don't have a picture of yet, it saves what your camera sees to `KarlsonMP/mapshots/<map>.png`. Maps you haven't played yet show a plain card with the name. Don't like the shot? Stand somewhere nice, open the menu and hit RETAKE PICTURE. You can also drop your own 16:9 PNGs in that folder.
 
 | Console | What it does |
 |---|---|
-| `votekicks on\|off` | Turn vote kicking on or off (without an argument: shows the status). `votekick=false` in `config` turns it off at startup |
-| `votecancel` | Cancel the vote that's running |
+| `votes <kick\|map\|mode\|all> <on\|off>` | Turn a kind of vote on or off (without arguments: shows the status). The `votekick=` / `votemap=` / `votemode=` config keys set them at startup. `votekicks on\|off` still works too |
+| `votecancel` | Cancel the vote that's running (or a switch that's about to happen) |
 | `voteunblock <name\|ip>` | Let a vote kicked player back in before the 5 minutes are up |
+
+### Weapons and loadouts
+In FFA and Race, admins decide who carries what. Weapon names: `ak47`, `shotgun`, `sniper`, `deagle`, `grappler`, `uzi`, `pistol`, `pump`, `boomer` (also `ak`, `rocket`, `grapple`).
+
+| Command | What it does |
+|---|---|
+| `give <id\|name\|all> <weapon> [weapon...]` | Give weapons (one of each, it skips ones they have) |
+| `take <id\|name\|all> <weapon\|all> [weapon...]` | Take weapons away |
+| `weapons [id\|name\|all]` | List the weapons, or what someone has right now |
+| `loadout save <name> <player>` | Save what that player has right now as a loadout |
+| `loadout create <name> <weapon> [weapon...]` | Make a loadout from a list |
+| `loadout default <name>` | Make it the default: everyone who's armed gets it right now, and everyone gets it when they join or respawn |
+| `loadout reset` | No default anymore: back to the gamemode's own weapons (FFA all 9, Race AK + Deagle) from the next respawn |
+| `loadout apply <name> <player\|all>` | Give a loadout just for now (respawning gives the default again) |
+| `loadout list` / `show <name>` / `delete <name>` | Manage them |
+
+Loadouts and the default are saved in the `loadouts` file next to the server, so they survive restarts. Typical use: `take all all`, `give all deagle sniper`, `loadout save snipers <your name>`, `loadout default snipers`. Pair it with `inventory off` if you also don't want people rearranging their hotbar.
 
 > IP bans hit **everyone on that IP**. Players in the same house share one, and so does everyone when you test on localhost. Timeouts only last until the server restarts. Bans are permanent.
 
@@ -396,8 +436,10 @@ How the updater keeps this safe: it only talks to GitHub over HTTPS **with** cer
 - **Protocol version is unchanged (5).** The modded client can join official servers, where the new features just don't show up (no extra guns, plain kill feed and so on). Official clients can join modded servers too, **but on the new maps they spawn in the void**, so everyone on a modded server should use the modded client.
 - Every new network field is optional and appended at the end of existing packets, so mixed versions don't crash each other.
 - Sliding/jumping restrictions are enforced by the client. A cheater with a hacked client can get around them, same as anything else in KarlsonMP, since the game trusts the client.
-- **Other players see the gun you're holding** (C2S 11 / S2C 31, the server remembers everyone's current gun and sends it to people who join later). Every gun is drawn exactly where the default pistol sits: same hand, same rotation, its middle on the pistol's middle, so it doesn't matter where a model's pivot is. It's a plain model with no game scripts on it, so nothing can drag it around. Each model has a built-in length compared to the pistol (AK and shotguns about 2.2x, Uzi 1.3x, and so on, see `LengthVsPistol` in `KarlsonMP/Player.cs`). On top of that, an optional extra nudge and size multiplier come from the server's weapon list (the last two values on each weapon in `Gamemodes/FFA/Player.cs`: offset in meters right/up/forward, and a size multiplier). They also see your grapple rope (C2S 12 / S2C 32, sent only when it attaches, moves or lets go, so it costs basically nothing). They don't see your muzzle flash. Boomer explosions are relayed too (C2S 10 / S2C 30). Official clients get the old-style weapons on a modded server: no Boomer explosions, the grappler probably shows up as a broken gun, and they cycle through all 9 with no inventory.
-- **Tag** uses new packets: C2S 14 (tag a player), S2C 34 (freeze), S2C 35 (nametag color), the `TagMode` / `TagReach` / `TagHitbox` / `TagXRay` / `TagHud` gamerules (and `Vote` for the vote kick panel, in every gamemode) (`TagHud` carries the round state so the client draws the timer and role itself; older clients still get the old text HUD) and a spawn marker (`y = -99997`) that means "the level's own start point". (There's also an unused `y = -99998` marker for seeded random points on the nav mesh, from an earlier version.) Official clients can't tag, don't freeze and spawn in the void on the original levels, so Tag needs the modded client.
+- **Other players see the gun you're holding** (C2S 11 / S2C 31, the server remembers everyone's current gun and sends it to people who join later). Every gun is drawn exactly where the default pistol sits: same hand, same rotation, its middle on the pistol's middle, so it doesn't matter where a model's pivot is. It's a plain model with no game scripts on it, so nothing can drag it around. Each model has a built-in length compared to the pistol (AK and shotguns about 2.2x, Uzi 1.3x, and so on, see `LengthVsPistol` in `KarlsonMP/Player.cs`). On top of that, an optional extra nudge and size multiplier come from the server's weapon list (the last two values on each weapon in `ServerNET_CORE/Loadouts.cs`: offset in meters right/up/forward, and a size multiplier). They also see your grapple rope (C2S 12 / S2C 32, sent only when it attaches, moves or lets go, so it costs basically nothing). They don't see your muzzle flash. Boomer explosions are relayed too (C2S 10 / S2C 30). Official clients get the old-style weapons on a modded server: no Boomer explosions, the grappler probably shows up as a broken gun, and they cycle through all 9 with no inventory.
+- **Player colors** reuse the old colorPlayer packet (S2C 15) with a `#rrggbb` value. Older clients ignore colors they don't know.
+- **Console commands** travel as chat messages starting with the invisible character U+0001 (both ways), only when the server sent `RemoteConsole=1`, so they never show up as chat on an older server.
+- **Tag** uses new packets: C2S 14 (tag a player), S2C 34 (freeze), S2C 35 (nametag color), the `TagMode` / `TagReach` / `TagHitbox` / `TagXRay` / `TagHud` gamerules (and, in every gamemode, `Vote` for the vote panel, `VoteTypes` / `MapList` / `ModeList` / `CurMap` / `CurMode` for the vote menu, `Inventory`, `PlayerColors`, `ClearChat` and `RemoteConsole`) (`TagHud` carries the round state so the client draws the timer and role itself; older clients still get the old text HUD) and a spawn marker (`y = -99997`) that means "the level's own start point". (There's also an unused `y = -99998` marker for seeded random points on the nav mesh, from an earlier version.) Official clients can't tag, don't freeze and spawn in the void on the original levels, so Tag needs the modded client.
 - The Boomer fires Karlson's own rocket, so the flight, the drop and the knockback are exactly the game's. Damage to other players (90 direct, falling off over 6m) is worked out by the shooter's client where the rocket blows up, like all other damage. Other players see the rocket fly too: the shooter sends its start position, rotation, velocity, gravity and drag once (C2S 13 / S2C 33), and every client flies its own copy with the same physics. The copy is visual only (it can't push or hurt anyone) and disappears when it hits something or the shooter's explosion arrives. If the mod can't find the Boomer's rocket in your game files it says so in the console and falls back to an instant hitscan explosion.
 - The Race gamemode needs custom maps with `zones` data. It doesn't work on the built-in maps (that was already the case before these changes).
 

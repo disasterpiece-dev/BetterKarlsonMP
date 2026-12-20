@@ -166,6 +166,7 @@ namespace KarlsonMP
                 KMP_Console.Log("[Player] " + e.ToString());
             }
             nametagShown = PlaytimeLogic.showNametags;
+            PlayerColors.Apply(this);
             if (pendingHeld.TryGetValue(_id, out var held))
             {
                 pendingHeld.Remove(_id);

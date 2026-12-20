@@ -24,5 +24,7 @@ namespace ServerKMP.GamemodeApi
         public virtual void OnAdminChanged(ushort id, bool admin) { }
         /// <summary>True if players get weapons through Loadouts (so give / take / loadout work).</summary>
         public virtual bool UsesLoadouts => false;
+        /// <summary>True if players can pick their own color (!color, Settings > Player on the client).</summary>
+        public virtual bool AllowsPlayerColors => false;
     }
 }

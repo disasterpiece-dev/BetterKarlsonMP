@@ -277,6 +277,7 @@ namespace KarlsonMP
                 PlaytimeLogic.players.Remove(_p);
                 Player.pendingHeld.Remove(id);
                 Player.pendingGrapple.Remove(id);
+                PlayerColors.Forget(id);
                 return;
             }
             string username = message.GetString();
@@ -448,25 +449,8 @@ namespace KarlsonMP
         public static void ColorPlayer(Message message)
         {
             ushort who = message.GetUShort();
-            if (who == NetworkManager.client.Id) return;
             string color = message.GetString();
-            Texture2D tex;
-            switch (color)
-            {
-                case "yellow":
-                    tex = KME_LevelPlayer.gameTex[5];
-                    break;
-                case "blue":
-                    tex = KME_LevelPlayer.gameTex[7];
-                    break;
-                case "red":
-                    tex = KME_LevelPlayer.gameTex[9];
-                    break;
-                default:
-                    return;
-            }
-            Player p = (from x in PlaytimeLogic.players where x.id == who select x).First();
-            p.player.transform.GetChild(1).GetComponent<SkinnedMeshRenderer>().material.mainTexture = tex;
+            PlayerColors.Received(who, color); // yellow / red / blue, or #rrggbb
         }
 
         [MessageHandler(Packet_S2C.spectate)]
@@ -728,6 +712,9 @@ namespace KarlsonMP
                         break;
                     case "RemoteConsole":
                         KMP_Console.RemoteAvailable = value == "1";
+                        break;
+                    case "PlayerColors":
+                        PlayerColors.SetServerTakesColors(value == "1");
                         break;
                     case "ClearChat":
                         PlaytimeLogic.ClearChat();

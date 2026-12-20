@@ -369,6 +369,10 @@ namespace KarlsonMP
 
                     DrawCrosshairColorPicker();
                 }
+                else if (settings_tab == 2)
+                {
+                    PlayerColors.DrawSettings(new Rect(5f, 45f, 430f, 175f));
+                }
             }, false);
 
             password = new GuiWindow("Enter Password (E2E encrypted)", Screen.width / 2 - 150, Screen.height / 2 - 75, 300, 150, () =>
@@ -402,7 +406,7 @@ namespace KarlsonMP
         static GuiSwitch settings_graphics, settings_motion_blur, settings_cam_shake;
         static GuiSliderAndTextbox settings_sensitivity, settings_volume, settings_music, settings_fov;
         public static GuiReflectionCheckbox settings_fps_on, settings_speed_on;
-        static string[] settings_tabs = new string[] { "Vanilla", "Crosshair" };
+        static string[] settings_tabs = new string[] { "Vanilla", "Crosshair", "Player" };
         static int settings_tab = 0;
         static GameObject crosshairRef;
         static GuiSliderAndTextbox crosshair_thick, crosshair_gap, crosshair_len;

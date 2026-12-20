@@ -473,6 +473,7 @@ namespace KarlsonMP
             AllowJump = true;
             AllowInventory = true;
             KMP_Console.RemoteAvailable = false;
+            PlayerColors.Reset();
         }
 
         public static void SetAllowInventory(bool allow)

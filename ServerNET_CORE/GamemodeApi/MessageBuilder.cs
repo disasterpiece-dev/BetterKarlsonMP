@@ -337,9 +337,11 @@ namespace ServerKMP.GamemodeApi
         }
         public class MessageColorPlayer : MessageBase_S2C
         {
+            /// <param name="color">yellow / red / blue (the game's textures), or #rrggbb (modded clients; older ones ignore it)</param>
             public MessageColorPlayer(ushort who, string color)
             {
-                if (color != "yellow" && color != "red" && color != "blue")
+                bool hex = color.Length == 7 && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit);
+                if (color != "yellow" && color != "red" && color != "blue" && !hex)
                     color = "yellow";
                 RiptideMessage = Message.Create(MessageSendMode.Reliable, Packet_S2C.colorPlayer);
                 RiptideMessage.Add(who).Add(color);

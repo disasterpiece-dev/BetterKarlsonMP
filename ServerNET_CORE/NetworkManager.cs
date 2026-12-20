@@ -97,6 +97,7 @@ namespace ServerKMP
             }
             Votes.OnLeave(e.Client.Id);
             Loadouts.Forget(e.Client.Id);
+            PlayerColors.Forget(e.Client.Id);
         }
 
         public static void Update()
@@ -210,6 +211,7 @@ namespace ServerKMP
                 Votes.InfoRules().Send(from); // vote menu: maps, gamemodes, which votes are on
                 TickManager.netObjects.Add(from, new KPlayer());
                 GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.ProcessMessage(new MessageClientToServer.MessageHandshake(from, username)));
+                PlayerColors.OnJoin(from);
             }
             catch
             {
@@ -321,7 +323,7 @@ namespace ServerKMP
             {
                 RemoteConsole.Run(chat, c =>
                 {
-                    if (Votes.HandleChat(from, c.message)) return;
+                    if (Votes.HandleChat(from, c.message) || PlayerColors.HandleChat(from, c.message)) return;
                     GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.ProcessMessage(c));
                 });
                 return;
@@ -334,6 +336,7 @@ namespace ServerKMP
                 return;
             }
             if (Votes.HandleChat(from, chat.message)) return; // !votekick / !votemap / !votemode / !yes / !no work in every gamemode
+            if (PlayerColors.HandleChat(from, chat.message)) return; // !color
             GamemodeManager.SafeCall(() => GamemodeManager.currentGamemode!.ProcessMessage(chat));
         }
         [MessageHandler(Packet_C2S.tag)]

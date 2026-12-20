@@ -253,8 +253,9 @@ namespace ServerKMP
                     if (!saved.ContainsKey(name)) return $"No loadout called '{name}'.";
                     defaultName = saved.Keys.First(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
                     Save();
-                    // everyone gets it now, and everyone who joins or respawns later too
-                    foreach (var id in NetworkManager.registeredOnGamemode.ToList()) Set(id, saved[defaultName]);
+                    // everyone who's armed right now gets it now (not Race players who turned weapons off with !w), and everyone who joins or respawns later
+                    foreach (var id in NetworkManager.registeredOnGamemode.ToList())
+                        if (held.TryGetValue(id, out var has) && has.Count > 0) Set(id, saved[defaultName]);
                     new MessageServerToClient.MessageChatMessage($"<color=yellow>* Weapons changed to the '{defaultName}' loadout: {Names(saved[defaultName])}</color>").SendToAll();
                     return $"'{defaultName}' is now the default loadout. Everyone has it now and gets it when they join or respawn.";
                 }

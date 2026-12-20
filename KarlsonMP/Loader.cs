@@ -79,6 +79,15 @@ namespace KarlsonMP
             {
                 PlaytimeLogic.ClearChat();
             });
+            KMP_Console.commands.Add("playercolor", (args) =>
+            {
+                if (args.Length != 2) { KMP_Console.Log("playercolor <#rrggbb|default> - your color in FFA and Race (now: " + (PlayerColors.Mine.Length == 0 ? "default" : PlayerColors.Mine) + ")", true); return; }
+                if (args[1] == "default") { PlayerColors.Pick(""); return; }
+                string hex = PlayerColors.Normalize(args[1]);
+                if (hex == null) { KMP_Console.Log("<color=red>Not a color.</color> Use something like #ff00aa", true); return; }
+                PlayerColors.Pick(hex);
+                KMP_Console.Log("Player color set to " + hex, true);
+            });
             KMP_Console.commands.Add("sv", (args) =>
             {
                 // force a line to the server, even if it has the same name as one of ours (sv exit, sv cmds)
@@ -121,6 +130,7 @@ namespace KarlsonMP
                     UnityEngine.Object.FindObjectOfType<Debug>().speedOn = args[2] == "1";
             });
             PlaytimeLogic.Crosshair.LoadColor();
+            PlayerColors.Load();
             KMP_Console.commands.Add("crosshair", (args) =>
             {
                 // crosshair color <#hex | r g b [a]>  (0-255)

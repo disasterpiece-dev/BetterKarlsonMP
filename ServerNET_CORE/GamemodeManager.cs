@@ -71,6 +71,7 @@ namespace ServerKMP
             foreach (var i in NetworkManager.registeredOnGamemode)
                 SafeCall(() => currentGamemode!.ProcessMessage(new GamemodeApi.MessageClientToServer.MessageHandshake(i, NetworkManager.usernameDatabase[i])));
             Votes.BroadcastInfo();
+            PlayerColors.OnGamemodeChanged();
         }
     }
 }

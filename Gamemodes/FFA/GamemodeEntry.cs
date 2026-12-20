@@ -63,6 +63,7 @@ namespace FFA
         }
 
         public override bool UsesLoadouts => true;
+        public override bool AllowsPlayerColors => true;
 
         public override void OnAdminChanged(ushort id, bool admin)
         {
