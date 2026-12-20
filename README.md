@@ -62,7 +62,7 @@ What the installer does:
 2. Copies the 4 modded files (`KarlsonMP.dll`, `Preloader.dll`, `RiptideNetworking.dll`, `karlsonmp.bundle`) into `Loadson/KarlsonMP`.
 3. Writes `modded-install.txt` there, so you can tell a modded install apart.
 
-> **Why replace `Preloader.dll` too?** The official Preloader has an auto-updater. On every launch it re-downloads the official files and **overwrites the modded `KarlsonMP.dll`**. The Preloader in this repo has the updater turned off. The downside is that you won't get official KarlsonMP updates automatically anymore.
+> **Why replace `Preloader.dll` too?** The official Preloader auto-updates from the official KarlsonMP repo, so on every launch it would **overwrite the modded `KarlsonMP.dll`** with the official one. The Preloader in this repo updates from **this** repo instead (see [Updates](#updates)), so you get this mod's updates automatically and no longer get official KarlsonMP ones.
 
 ### Manual install (if you don't want to run a script)
 1. In the Loadson launcher, click **Download KarlsonMP**, then **Open KarlsonMP**, wait for it to reach the server browser, and close the game. That pulls in the libraries.
@@ -346,13 +346,13 @@ The installer scripts live in `installer/`. They also work straight from the rep
 ---
 
 ### 3.4 Releasing an update (auto-update)
-The game downloads updates from the `deploy` branch of **your** GitHub repo. It's set up once, then each release is one command.
+The game downloads updates from the `deploy` branch of the repo named in `Preloader/UpdateConfig.cs`. In this repo it already points at `disasterpiece-dev/BetterKarlsonMP`.
 
-**Once:** put your repo in `Preloader/UpdateConfig.cs`:
+**If you fork this:** put your own repo there, otherwise your players will keep getting updates from this one:
 ```csharp
 public const string Endpoint = "https://raw.githubusercontent.com/<your-github-name>/<repo>/refs/heads/deploy";
 ```
-While it still says `OWNER/REPO`, auto-update is off. Rebuild the Preloader after changing it, and give people the new `Preloader.dll` (with the installer) once.
+If it says `OWNER/REPO`, auto-update is off. Rebuild the Preloader after changing it, and give people the new `Preloader.dll` (with the installer) once.
 
 **Every release:** build the client ([3.1](#31-building-the-client)), so the files are in `build/KMP`, then:
 
