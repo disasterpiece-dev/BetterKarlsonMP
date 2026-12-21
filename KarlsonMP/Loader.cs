@@ -88,6 +88,22 @@ namespace KarlsonMP
                 PlayerColors.Pick(hex);
                 KMP_Console.Log("Player color set to " + hex, true);
             });
+            KMP_Console.commands.Add("updatechannel", (args) =>
+            {
+                // read by the Preloader when the game starts: beta = deploy-beta branch, stable = deploy branch
+                string file = Path.Combine(KMP_ROOT, "update-channel.txt");
+                string now = File.Exists(file) && File.ReadAllText(file).Trim().ToLowerInvariant() == "beta" ? "beta" : "stable";
+                if (args.Length != 2 || (args[1] != "beta" && args[1] != "stable"))
+                {
+                    KMP_Console.Log("updatechannel <stable|beta> - which version auto-update downloads (now: " + now + ")", true);
+                    if (File.Exists(Path.Combine(KMP_ROOT, "no-autoupdate.txt")))
+                        KMP_Console.Log("<color=yellow>no-autoupdate.txt exists, so auto-update is off right now.</color>", true);
+                    return;
+                }
+                if (args[1] == "beta") File.WriteAllText(file, "beta");
+                else if (File.Exists(file)) File.Delete(file);
+                KMP_Console.Log("Update channel set to " + args[1] + ". Restart the game to download it.", true);
+            });
             KMP_Console.commands.Add("sv", (args) =>
             {
                 // force a line to the server, even if it has the same name as one of ours (sv exit, sv cmds)

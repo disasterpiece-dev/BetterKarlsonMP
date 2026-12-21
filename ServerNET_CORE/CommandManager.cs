@@ -74,6 +74,9 @@ namespace ServerKMP
                 else Console.WriteLine(Votes.Unblock(args[1]));
             });
 
+            commands.Add("update", (args) => Console.WriteLine(AutoUpdate.Command(args)));
+            commands.Add("version", (_) => Console.WriteLine($"BetterKarlsonMP server {AutoUpdate.CurrentVersion}, update channel {Config.UPDATE_CHANNEL}, auto-update {(Config.AUTO_UPDATE ? "on" : "off")}"));
+
             commands.Add("cmds", (_) =>
             {
                 Console.WriteLine("List of commands:");

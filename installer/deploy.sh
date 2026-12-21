@@ -2,13 +2,22 @@
 # Publishes the client you just built (build/KMP) to the "deploy" branch of this repo on GitHub.
 # Everyone's game downloads it the next time they click KarlsonMP (see Preloader/UpdateConfig.cs).
 #
-#   bash installer/deploy.sh          (asks before pushing)
-#   bash installer/deploy.sh --yes    (doesn't ask)
+#   bash installer/deploy.sh               (asks before pushing)
+#   bash installer/deploy.sh --yes         (doesn't ask)
+#   bash installer/deploy.sh --beta        (pushes to "deploy-beta" instead: only players with
+#                                           update-channel.txt = beta, or "updatechannel beta" in the console, get it)
 set -euo pipefail
 
 FILES=(KarlsonMP.dll Preloader.dll RiptideNetworking.dll karlsonmp.bundle)
 YES=0
-[ "${1:-}" = "--yes" ] && YES=1
+BRANCH=deploy
+for a in "$@"; do
+    case "$a" in
+        --yes|-y) YES=1;;
+        --beta) BRANCH=deploy-beta;;
+        *) echo "unknown option: $a (use --yes and/or --beta)" >&2; exit 1;;
+    esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="$ROOT/build/KMP"
@@ -25,14 +34,14 @@ WORK="$(mktemp -d)"
 cleanup() { git -C "$ROOT" worktree remove --force "$WORK" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 
-echo "Getting the deploy branch..."
-if git -C "$ROOT" ls-remote --exit-code --heads origin deploy >/dev/null 2>&1; then
-    git -C "$ROOT" fetch -q origin deploy
-    git -C "$ROOT" worktree add -q --force -B deploy "$WORK" FETCH_HEAD
+echo "Getting the $BRANCH branch..."
+if git -C "$ROOT" ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+    git -C "$ROOT" fetch -q origin "$BRANCH"
+    git -C "$ROOT" worktree add -q --force -B "$BRANCH" "$WORK" FETCH_HEAD
 else
-    echo "(no deploy branch yet, making one)"
+    echo "(no $BRANCH branch yet, making one)"
     git -C "$ROOT" worktree add -q --force --detach "$WORK"
-    git -C "$WORK" checkout -q --orphan deploy
+    git -C "$WORK" checkout -q --orphan "$BRANCH"
     git -C "$WORK" rm -rfq . >/dev/null 2>&1 || true
     git -C "$WORK" clean -fdxq
 fi
@@ -43,11 +52,11 @@ for f in "${FILES[@]}"; do
     cp "$BUILD/$f" "$WORK/files/$f"
     echo "$f:$(sha "$WORK/files/$f")" >> "$WORK/hashmap"
 done
-cat > "$WORK/README.md" <<'TXT'
-# deploy branch
+cat > "$WORK/README.md" <<TXT
+# $BRANCH branch
 
-Made by `installer/deploy.sh` / `installer/deploy.ps1`, don't edit by hand.
-The KarlsonMP Preloader downloads `hashmap` (one `file:sha256` per line) and the changed files from `files/` when the game starts.
+Made by \`installer/deploy.sh\` / \`installer/deploy.ps1\`, don't edit by hand.
+The KarlsonMP Preloader downloads \`hashmap\` (one \`file:sha256\` per line) and the changed files from \`files/\` when the game starts.
 TXT
 
 git -C "$WORK" add -A
@@ -59,10 +68,11 @@ echo
 echo "Files going out:"
 sed 's/^/  /' "$WORK/hashmap"
 echo
-git -C "$WORK" commit -q -m "Deploy $(date -u '+%Y-%m-%d %H:%M UTC')"
+git -C "$WORK" commit -q -m "Deploy ($BRANCH) $(date -u '+%Y-%m-%d %H:%M UTC')"
 if [ "$YES" != 1 ]; then
-    read -r -p "Push this to GitHub? Everyone's game will download it next time they start KarlsonMP. [y/N] " ans
+    if [ "$BRANCH" = deploy ]; then WHO="Everyone's game"; else WHO="Every beta player's game"; fi
+    read -r -p "Push this to $BRANCH? $WHO will download it next time they start KarlsonMP. [y/N] " ans
     case "$ans" in y|Y|yes|YES) ;; *) echo "Not pushed."; exit 1;; esac
 fi
-git -C "$WORK" push -q origin deploy
-echo "Deployed. Players get it the next time they click KarlsonMP."
+git -C "$WORK" push -q origin "$BRANCH"
+echo "Deployed to $BRANCH. Players on that channel get it the next time they click KarlsonMP."

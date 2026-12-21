@@ -12,7 +12,7 @@ namespace ServerKMP
         public static void LoadConfig()
         {
             if (!File.Exists("config"))
-                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true\n\n#players can open the U menu to change their hotbar (true/false), live with the 'inventory' command\nallow_inventory=true\n\n#player votes (true/false), live with 'votes <kick|map|mode|all> <on|off>'\n#!votekick <player>, !votemap <map>, !votemode <gamemode> (modded clients also get a menu on M)\nvotekick=true\nvotemap=true\nvotemode=true");
+                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true\n\n#players can open the U menu to change their hotbar (true/false), live with the 'inventory' command\nallow_inventory=true\n\n#player votes (true/false), live with 'votes <kick|map|mode|all> <on|off>'\n#!votekick <player>, !votemap <map>, !votemode <gamemode> (modded clients also get a menu on M)\nvotekick=true\nvotemap=true\nvotemode=true\n\n#auto-update from the GitHub releases (true/false), stable or beta (beta also gets prereleases)\nautoupdate=true\nupdate_channel=stable");
             string[] lines = File.ReadAllLines("config");
             foreach (var line in lines)
             {
@@ -50,6 +50,15 @@ namespace ServerKMP
                     case "votemap":
                         Votes.MapEnabled = ParseBool(split[1]);
                         break;
+                    case "autoupdate":
+                        AUTO_UPDATE = ParseBool(split[1]);
+                        break;
+                    case "update_channel":
+                        UPDATE_CHANNEL = split[1].Trim().ToLower() == "beta" ? "beta" : "stable";
+                        break;
+                    case "update_repo":
+                        if (System.Text.RegularExpressions.Regex.IsMatch(split[1].Trim(), "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) UPDATE_REPO = split[1].Trim();
+                        break;
                     case "votemode":
                         Votes.ModeEnabled = ParseBool(split[1]);
                         break;
@@ -70,6 +79,9 @@ namespace ServerKMP
         public static bool ALLOW_SLIDE = true;
         public static bool ALLOW_JUMP = true;
         public static bool ALLOW_INVENTORY = true;
+        public static bool AUTO_UPDATE = true;
+        public static string UPDATE_CHANNEL = "stable"; // stable, or beta (also installs prereleases)
+        public static string UPDATE_REPO = "disasterpiece-dev/BetterKarlsonMP";
 
         private static bool ParseBool(string s)
         {

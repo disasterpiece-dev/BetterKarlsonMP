@@ -3,8 +3,10 @@
 #
 #   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1         (asks before pushing)
 #   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1 -Yes    (doesn't ask)
-param([switch]$Yes)
+#   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1 -Beta   (pushes to "deploy-beta": only players on the beta channel get it)
+param([switch]$Yes, [switch]$Beta)
 $ErrorActionPreference = "Stop"
+$Branch = if ($Beta) { "deploy-beta" } else { "deploy" }
 
 $Files = @("KarlsonMP.dll", "Preloader.dll", "RiptideNetworking.dll", "karlsonmp.bundle")
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -19,15 +21,15 @@ foreach ($f in $Files) { if (-not (Test-Path -LiteralPath (Join-Path $Build $f))
 
 $Work = Join-Path ([IO.Path]::GetTempPath()) ("kmp-deploy-" + [guid]::NewGuid().ToString("N"))
 try {
-    Write-Host "Getting the deploy branch..."
-    & git -C $Root ls-remote --exit-code --heads origin deploy *> $null
+    Write-Host "Getting the $Branch branch..."
+    & git -C $Root ls-remote --exit-code --heads origin $Branch *> $null
     if ($LASTEXITCODE -eq 0) {
-        RunGit -C $Root fetch -q origin deploy
-        RunGit -C $Root worktree add -q --force -B deploy $Work FETCH_HEAD
+        RunGit -C $Root fetch -q origin $Branch
+        RunGit -C $Root worktree add -q --force -B $Branch $Work FETCH_HEAD
     } else {
-        Write-Host "(no deploy branch yet, making one)"
+        Write-Host "(no $Branch branch yet, making one)"
         RunGit -C $Root worktree add -q --force --detach $Work
-        RunGit -C $Work checkout -q --orphan deploy
+        RunGit -C $Work checkout -q --orphan $Branch
         & git -C $Work rm -rfq . *> $null
         RunGit -C $Work clean -fdxq
     }
@@ -42,7 +44,7 @@ try {
         $lines += "${f}:$h"
     }
     [IO.File]::WriteAllText((Join-Path $Work "hashmap"), (($lines -join "`n") + "`n"))
-    [IO.File]::WriteAllText((Join-Path $Work "README.md"), "# deploy branch`n`nMade by ``installer/deploy.sh`` / ``installer/deploy.ps1``, don't edit by hand.`nThe KarlsonMP Preloader downloads ``hashmap`` (one ``file:sha256`` per line) and the changed files from ``files/`` when the game starts.`n")
+    [IO.File]::WriteAllText((Join-Path $Work "README.md"), "# $Branch branch`n`nMade by ``installer/deploy.sh`` / ``installer/deploy.ps1``, don't edit by hand.`nThe KarlsonMP Preloader downloads ``hashmap`` (one ``file:sha256`` per line) and the changed files from ``files/`` when the game starts.`n")
 
     RunGit -C $Work add -A
     & git -C $Work diff --cached --quiet
@@ -51,13 +53,13 @@ try {
     Write-Host "Files going out:"
     foreach ($l in $lines) { Write-Host "  $l" }
     Write-Host ""
-    RunGit -C $Work commit -q -m ("Deploy " + (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm") + " UTC")
+    RunGit -C $Work commit -q -m ("Deploy ($Branch) " + (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm") + " UTC")
     if (-not $Yes) {
-        $ans = Read-Host "Push this to GitHub? Everyone's game will download it next time they start KarlsonMP. [y/N]"
+        $ans = Read-Host "Push this to $Branch? Players on that channel will download it next time they start KarlsonMP. [y/N]"
         if ($ans -notmatch '^(y|yes)$') { Write-Host "Not pushed."; exit 1 }
     }
-    RunGit -C $Work push -q origin deploy
-    Write-Host "Deployed. Players get it the next time they click KarlsonMP." -ForegroundColor Green
+    RunGit -C $Work push -q origin $Branch
+    Write-Host "Deployed to $Branch. Players on that channel get it the next time they click KarlsonMP." -ForegroundColor Green
 }
 finally {
     & git -C $Root worktree remove --force $Work *> $null

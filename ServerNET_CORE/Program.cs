@@ -25,6 +25,7 @@ namespace ServerKMP
         static void Main(string[] _)
         {
             Config.LoadConfig();
+            AutoUpdate.Startup(); // may install a newer version and restart before anything else happens
             mainThread = new Thread(MainThread);
             mainThread.Start();
 
@@ -70,6 +71,7 @@ namespace ServerKMP
                     GamemodeManager.SafeCall(GamemodeManager.currentGamemode!.ServerTick);
                     try { Votes.Tick(); } catch (Exception e) { Console.WriteLine("[ERROR] votes: " + e); }
                     try { AdminPanel.Tick(); } catch (Exception e) { Console.WriteLine("[ERROR] admin panel: " + e); }
+                    try { AutoUpdate.Tick(); } catch (Exception e) { Console.WriteLine("[ERROR] auto-update: " + e); }
 
                     // run scheduled tasks
                     foreach (var x in KMP_TaskScheduler.scheduledTasks)

@@ -26,6 +26,7 @@ namespace Preloader
         static volatile bool checking = true;
         static volatile int filesDl = 0, filesToDl = 0;
         static volatile string status = "";
+        static string channelLabel = "stable";
 
         // Preloader entrypoint
         public static void Start()
@@ -49,6 +50,7 @@ namespace Preloader
             go.AddComponent<PreloaderBehaviour>();
 
             string kmpDir = Path.Combine(LOADSON_ROOT, "KarlsonMP");
+            channelLabel = UpdateConfig.Channel(kmpDir);
             if (!UpdateConfig.Configured)
             {
                 Log("auto-update off: no update address set in UpdateConfig.cs");
@@ -85,7 +87,9 @@ namespace Preloader
             // Unity's Mono doesn't always enable TLS 1.2 by default, GitHub needs it
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }
             Directory.CreateDirectory(kmpDir);
-            string hashmap = Encoding.UTF8.GetString(Download(UpdateConfig.Endpoint + "/hashmap"));
+            string endpoint = UpdateConfig.EndpointFor(kmpDir);
+            Log("update channel: " + UpdateConfig.Channel(kmpDir) + " (" + endpoint + ")");
+            string hashmap = Encoding.UTF8.GetString(Download(endpoint + "/hashmap"));
             var toUpdate = new List<KeyValuePair<string, string>>();
             foreach (var rawLine in hashmap.Split('\n'))
             {
@@ -109,7 +113,7 @@ namespace Preloader
             checking = false;
             foreach (var f in toUpdate)
             {
-                byte[] data = Download(UpdateConfig.Endpoint + "/files/" + f.Key);
+                byte[] data = Download(endpoint + "/files/" + f.Key);
                 if (Sha256(data) != f.Value)
                     throw new Exception(f.Key + " didn't match its hash (download broken or the deploy is half done), not installing it");
                 string dest = Path.Combine(kmpDir, f.Key), tmp = dest + ".download";
@@ -185,7 +189,7 @@ namespace Preloader
                 GUI.Window(1, new Rect(Screen.width / 2 - 150, Screen.height / 2 - 30, 300, 65), (wid) =>
                 {
                     GUI.Label(new Rect(5, 20, 300, 20), "Please wait..");
-                    GUI.Label(new Rect(5, 40, 300, 20), "Checking for updates");
+                    GUI.Label(new Rect(5, 40, 300, 20), channelLabel == "beta" ? "Checking for updates (beta)" : "Checking for updates");
                 }, "KarlsonMP Updater");
             else if (filesDl == filesToDl)
             {

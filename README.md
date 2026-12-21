@@ -32,6 +32,7 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 - **Weapons and loadouts:** admins can give and take weapons, save loadouts and make one the default, so everyone (people who join later too) only gets those guns. The inventory menu can be turned off. See [Weapons and loadouts](#weapons-and-loadouts)
 - **Admin panel (`F3`):** everything an admin can do, in one menu with switches and buttons: players (kick, ban, mute, op, give/take guns), rules, votes, weapons and loadouts, map and gamemode, the gamemode's own settings (Tag reach, timer, slaps...) and bans. See [Admin panel](#admin-panel)
 - **Admin commands in the console** (`` ` ``): type `kick bob` in the console instead of `!kick bob` in chat, the reply shows up in the console. `clearchat` wipes everyone's chat
+- **Server auto-update:** ready-made servers update themselves from the GitHub releases once nobody's online, with a beta channel for test versions. The client has a beta channel too (`updatechannel beta`). See [Server auto-update](#server-auto-update)
 
 ---
 
@@ -114,6 +115,7 @@ crosshair color 255 0 0 200
 ### Updates
 Once installed, the mod **updates itself**: every time you click KarlsonMP in Loadson, it checks this repo's `deploy` branch and downloads anything that changed (you'll see "Checking for updates" for a second). If GitHub can't be reached it just starts with what you have.
 - To turn it off (for example while testing your own build), create an empty file called `no-autoupdate.txt` in the KarlsonMP folder.
+- **Beta channel:** type `updatechannel beta` in the console (`` ` ``) and restart the game. You then get test builds from the `deploy-beta` branch before everyone else (the updater window says "Checking for updates (beta)"). `updatechannel stable` goes back. It's just a file called `update-channel.txt` with `beta` in it, so you can also make that by hand. Needs the Preloader from this version or newer (run the installer once).
 - What it did is written to `update-log.txt` in the same folder.
 - `Preloader.dll` (the updater itself) can't replace itself while the game is running. When it changes, run the installer again.
 
@@ -139,7 +141,16 @@ server/
 ├── bans.txt                (created when someone gets banned)
 └── Maps/                   (created on first start, custom .kme maps go here)
 ```
-Download a ready-made server from the [latest release](https://github.com/disasterpiece-dev/BetterKarlsonMP/releases/latest): `BetterKarlsonMP-server-win-x64.zip` (Windows) or `BetterKarlsonMP-server-linux-x64.tar.gz` (Linux x64). Unpack it into a folder and that's the layout above, no .NET needed. For other platforms (like ARM), build it yourself: [3.2](#32-building-the-server).
+Download a ready-made server from the [latest release](https://github.com/disasterpiece-dev/BetterKarlsonMP/releases/latest): `BetterKarlsonMP-server-win-x64.zip` (Windows), `BetterKarlsonMP-server-linux-x64.tar.gz` (Linux x64) or `BetterKarlsonMP-server-linux-arm64.tar.gz` (Raspberry Pi, ARM VPS; from v1.1.0). Unpack it into a folder and that's the layout above (plus `version.txt`), no .NET needed.
+
+### Server auto-update
+Ready-made servers from v1.1.0 on **update themselves** from the GitHub releases:
+- On start, and then every hour, it checks for a newer release. At start it installs it right away; while running it waits until **nobody is online**, then installs and restarts by itself (on Linux it stays the same process, so tmux/screen/systemd don't notice).
+- It downloads the archive for your platform, checks it against the SHA-256 that GitHub shows for it, and replaces `ServerNET_CORE` and the DLLs in `Gamemodes/`. Your `config`, `adminpass`, bans, loadouts, Tag settings and maps stay. If anything fails it keeps the version it has.
+- Commands: `update` checks now (and installs if the server's empty), `update now` warns everyone in chat and restarts 5 seconds later even with people online, `version` shows what you have.
+- `autoupdate=false` in `config` turns it off (`update` still works by hand). `update_channel=beta` also installs **pre-releases** (test versions); the default `stable` only takes normal releases.
+- A server you built yourself has no `version.txt`, so it never updates itself (otherwise it would "update" back to the last release).
+- The old v1.0.0 server can't update itself: replace it by hand once with v1.1.0 or newer.
 
 ### Start it
 **Windows:** double-click `ServerNET_CORE.exe`, or run it from a terminal:
@@ -193,7 +204,12 @@ allow_inventory=true
 votekick=true
 votemap=true
 votemode=true
+
+#auto-update from the GitHub releases (true/false), stable or beta (beta also gets prereleases)
+autoupdate=true
+update_channel=stable
 ```
+`update_repo=owner/repo` makes it look at a different GitHub repo (for forks).
 
 ### Admin password
 Create a file called `adminpass` next to the server. Its whole content is the password, with **no newline at the end**:
@@ -234,7 +250,7 @@ Type these into the server window **without** the `!`. As an admin in game, type
 
 You become admin either with `op` from the console, or by typing `!admin` in game and entering the password from `adminpass`. It lasts until you disconnect, and it survives gamemode changes.
 
-Also: `map <name>`, `maps`, `gamemode <name>`, `cmds`, `exit`. Weapon commands are in [Weapons and loadouts](#weapons-and-loadouts), vote commands in [Votes](#votes).
+Also: `map <name>`, `maps`, `gamemode <name>`, `update`, `version`, `cmds`, `exit`. Weapon commands are in [Weapons and loadouts](#weapons-and-loadouts), vote commands in [Votes](#votes).
 
 **The in-game console:** anything the client console doesn't know itself goes to the server, so admins just type `kick bob spamming` or `give all boomer` there. If a server command has the same name as a client one (like `exit` or `cmds`), put `sv` in front: `sv cmds`. Non-admins get told they're not an admin. Players can use it too for their own stuff (`votemap sky0`, `color #ff0000`).
 In-game admin only: `!o <message>` (announcement), `!help`.
@@ -407,7 +423,7 @@ Windows (PowerShell):
 ```powershell
 New-Item -ItemType Directory -Force out\server\Gamemodes; Copy-Item Gamemodes\FFA\bin\Release\net10.0\FFA.dll, Gamemodes\Race\bin\Release\net10.0\Race.dll, Gamemodes\Tag\bin\Release\net10.0\Tag.dll out\server\Gamemodes\
 ```
-`out/server` is now a complete server folder. Add an `adminpass` file and [start it](#start-it).
+`out/server` is now a complete server folder. Add an `adminpass` file and [start it](#start-it). (It doesn't auto-update: that's only for release builds, see [3.4](#34-releasing-an-update-auto-update).)
 
 ### 3.3 Making the installer package
 After building the client and Preloader (so `build/KMP` has all 4 files), bundle them with the installers into `dist/KarlsonMP-modded.zip`. That one zip works for both Windows and Linux players.
@@ -446,6 +462,17 @@ Linux:
 bash installer/deploy.sh
 ```
 It puts `KarlsonMP.dll`, `Preloader.dll`, `RiptideNetworking.dll` and `karlsonmp.bundle` on the `deploy` branch with a `hashmap` of their SHA-256 hashes, shows you what's going out and asks before pushing. Players get it the next time they click KarlsonMP. If nothing changed, it pushes nothing.
+
+**Test builds first (beta channel):** add `--beta` (Linux) or `-Beta` (Windows) and it goes to the `deploy-beta` branch instead. Only players who typed `updatechannel beta` get it. When it works, run it again without the flag to give it to everyone.
+```bash
+bash installer/deploy.sh --beta
+```
+
+**Server releases:** servers update from GitHub releases, not from a branch. Make the three archives (Linux x64, Linux ARM64, Windows) with the version in them:
+```bash
+bash installer/package-server.sh v1.1.0
+```
+That needs the .NET SDK and `zip` and puts them in `dist/`. Then make a GitHub release with **exactly that tag** (`v1.1.0`) and attach all three files. Servers pick it up within an hour (once they're empty). Tick **"Set as a pre-release"** to only send it to servers with `update_channel=beta`. Servers install whatever the newest release for their channel is, so don't delete or re-upload files of a release once servers might have it, make a new tag instead.
 
 How the updater keeps this safe: it only talks to GitHub over HTTPS **with** certificate checks (the original KarlsonMP updater turned those off), it checks every file against its hash before replacing anything, it only writes plain file names into the KarlsonMP folder, and if anything goes wrong it starts the game with the files that are already installed.
 
