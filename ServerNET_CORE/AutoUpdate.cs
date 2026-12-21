@@ -83,6 +83,37 @@ namespace ServerKMP
             nextCheck = DateTime.Now.AddHours(1);
         }
 
+        /// <summary>v1.2.0 &gt; v1.2.0-beta.3 &gt; v1.2.0-beta.2 &gt; v1.1.0. A tag that isn't a version counts as older than anything.</summary>
+        public static int CompareVersions(string a, string b)
+        {
+            static (int[]? core, string pre) Parse(string v)
+            {
+                v = v.Trim().TrimStart('v', 'V');
+                int dash = v.IndexOf('-');
+                string core = dash < 0 ? v : v.Substring(0, dash), pre = dash < 0 ? "" : v.Substring(dash + 1);
+                var parts = core.Split('.');
+                var nums = new int[4];
+                if (parts.Length < 2 || parts.Length > 4) return (null, "");
+                for (int i = 0; i < parts.Length; i++) if (!int.TryParse(parts[i], out nums[i])) return (null, "");
+                return (nums, pre);
+            }
+            var (ac, ap) = Parse(a);
+            var (bc, bp) = Parse(b);
+            if (ac == null || bc == null) return ac == null ? (bc == null ? 0 : -1) : 1;
+            for (int i = 0; i < 4; i++) if (ac[i] != bc[i]) return ac[i].CompareTo(bc[i]);
+            if (ap == bp) return 0;
+            if (ap.Length == 0) return 1; // a release beats its own betas
+            if (bp.Length == 0) return -1;
+            var x = ap.Split('.'); var y = bp.Split('.');
+            for (int i = 0; i < Math.Min(x.Length, y.Length); i++)
+            {
+                bool xn = int.TryParse(x[i], out int xi), yn = int.TryParse(y[i], out int yi);
+                int c = xn && yn ? xi.CompareTo(yi) : xn ? -1 : yn ? 1 : string.CompareOrdinal(x[i], y[i]);
+                if (c != 0) return c;
+            }
+            return x.Length.CompareTo(y.Length);
+        }
+
         static Exception Inner(Exception e) => e is AggregateException a && a.InnerException != null ? Inner(a.InnerException) : e;
 
         static HttpClient Http()
@@ -111,6 +142,13 @@ namespace ServerKMP
                 var a = rel.GetProperty("assets").EnumerateArray().FirstOrDefault(x => x.GetProperty("name").GetString() == asset);
                 if (a.ValueKind != JsonValueKind.Object) continue; // this release has no server for us, look further back
                 if (tag == CurrentVersion) { availableTag = null; Log($"up to date ({tag})"); return; }
+                if (CompareVersions(tag, CurrentVersion) <= 0)
+                {
+                    // never go backwards (a beta server with update_channel=stable would otherwise "update" to the older stable one)
+                    availableTag = null;
+                    Log($"up to date ({CurrentVersion}, newest on the {Config.UPDATE_CHANNEL} channel is {tag})");
+                    return;
+                }
                 string? digest = a.TryGetProperty("digest", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
                 if (digest == null || !digest.StartsWith("sha256:")) { Log($"{tag} has no checksum on GitHub, not installing it"); return; }
                 availableUrl = a.GetProperty("browser_download_url").GetString();

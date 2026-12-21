@@ -12,7 +12,7 @@ namespace ServerKMP
         public static void LoadConfig()
         {
             if (!File.Exists("config"))
-                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true\n\n#players can open the U menu to change their hotbar (true/false), live with the 'inventory' command\nallow_inventory=true\n\n#player votes (true/false), live with 'votes <kick|map|mode|all> <on|off>'\n#!votekick <player>, !votemap <map>, !votemode <gamemode> (modded clients also get a menu on M)\nvotekick=true\nvotemap=true\nvotemode=true\n\n#auto-update from the GitHub releases (true/false), stable or beta (beta also gets prereleases)\nautoupdate=true\nupdate_channel=stable");
+                File.WriteAllText("config", "#port to be used by Riptide\nport=11337\n\n#startup gamemode\ngamemode=FFA\n\n#movement rules (true/false), can be changed live with the 'slide' / 'jump' commands\nallow_slide=true\nallow_jump=true\n\n#players can open the U menu to change their hotbar (true/false), live with the 'inventory' command\nallow_inventory=true\n\n#player votes (true/false), live with 'votes <kick|map|mode|all> <on|off>'\n#!votekick <player>, !votemap <map>, !votemode <gamemode> (modded clients also get a menu on M)\nvotekick=true\nvotemap=true\nvotemode=true\n\n#auto-update from the GitHub releases (true/false), stable or beta (beta also gets prereleases)\nautoupdate=true\nupdate_channel=stable\n");
             string[] lines = File.ReadAllLines("config");
             foreach (var line in lines)
             {
