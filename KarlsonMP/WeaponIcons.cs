@@ -64,8 +64,9 @@ namespace KarlsonMP
             try
             {
                 model.transform.position = StudioPos;
-                // same rotation the gun has in your hands (Inventory.Equip): barrel forward (+z), right side up
-                model.transform.rotation = Quaternion.Euler(0f, 90f, 179f);
+                // the rotation the gun has in your hands (Inventory.Equip) puts the barrel along z but the top facing down
+                // for this camera, so roll it 180 degrees around the barrel: right side up, barrel still the same way
+                model.transform.rotation = Quaternion.AngleAxis(180f, Vector3.forward) * Quaternion.Euler(0f, 90f, 179f);
                 SetLayer(model, IconLayer);
                 foreach (var r in model.GetComponentsInChildren<Renderer>(true))
                 {
