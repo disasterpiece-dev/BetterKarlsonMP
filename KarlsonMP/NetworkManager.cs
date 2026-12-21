@@ -723,6 +723,9 @@ namespace KarlsonMP
                     case "Inventory":
                         MovementRules.SetAllowInventory(value != "0");
                         break;
+                    case "Lasers":
+                        MovementRules.Lasers = value == "1";
+                        break;
                     case "RemoteConsole":
                         KMP_Console.RemoteAvailable = value == "1";
                         break;

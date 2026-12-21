@@ -640,6 +640,8 @@ namespace ServerKMP.GamemodeApi
                 /// </summary>
                 public const string AllowJump = "AllowJump";
                 public const string Inventory = "Inventory";
+                /// <summary>Laser guns ("1" / "0"): no spread and no recoil, except shotguns (more than 1 pellet)</summary>
+                public const string Lasers = "Lasers";
                 public const string RemoteConsole = "RemoteConsole";
                 public const string ClearChat = "ClearChat";
                 /// <summary>

@@ -341,13 +341,14 @@ namespace KarlsonMP
 
         static void DrawRules(Rect area)
         {
-            scrollMain = GUI.BeginScrollView(area, scrollMain, new Rect(0, 0, area.width - U(16), U(720)), false, false);
-            Rect a = new Rect(0, 0, area.width - U(16), U(720));
+            scrollMain = GUI.BeginScrollView(area, scrollMain, new Rect(0, 0, area.width - U(16), U(800)), false, false);
+            Rect a = new Rect(0, 0, area.width - U(16), U(800));
             float y = 0;
-            Heading(ref y, a, "MOVEMENT");
+            Heading(ref y, a, "GAMEPLAY");
             SwitchRow(ref y, a, "Sliding", "Players can crouch and slide", R("slide"), "slide");
             SwitchRow(ref y, a, "Jumping", "Players can jump", R("jump"), "jump");
             SwitchRow(ref y, a, "Inventory menu (U)", "Players can rearrange their hotbar", R("inventory"), "inventory");
+            SwitchRow(ref y, a, "Laser guns", "No spread, no recoil (shotguns stay normal)", R("lasers"), "lasers");
             y += U(10);
             Heading(ref y, a, "PLAYER VOTES", "so people can sort things out without an admin");
             SwitchRow(ref y, a, "Vote kick", "!votekick <player>", R("votekick"), "votes kick");

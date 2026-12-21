@@ -466,12 +466,15 @@ namespace KarlsonMP
         public static bool AllowJump = true;
         /// <summary>False if an admin disabled the U inventory menu (gamerule Inventory).</summary>
         public static bool AllowInventory { get; private set; } = true;
+        /// <summary>Laser guns (gamerule Lasers): no spread, no recoil, shotguns excluded. Off on servers that don't send it.</summary>
+        public static bool Lasers = false;
 
         public static void Reset()
         {
             SetAllowSlide(true);
             AllowJump = true;
             AllowInventory = true;
+            Lasers = false;
             KMP_Console.RemoteAvailable = false;
             PlayerColors.Reset();
             AdminMenu.Reset();

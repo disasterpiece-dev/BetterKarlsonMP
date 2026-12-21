@@ -14,7 +14,7 @@ namespace ServerKMP
     /// anything an admin couldn't already type.
     ///
     /// Format: lines split by \n, fields by \t. First field says what the line is:
-    ///   R key on|off          core rules (slide, jump, inventory, votekick, votemap, votemode)
+    ///   R key on|off          core rules (slide, jump, inventory, lasers, votekick, votemap, votemode)
     ///   G gamemode | M map | U 1/0 (gamemode uses weapons) | W weapon,keys
     ///   P id name ip admin(1/0) timeoutSeconds weapon,keys
     ///   L name weapon,keys default(1/0)
@@ -38,6 +38,7 @@ namespace ServerKMP
             Line("R", "slide", OnOff(Config.ALLOW_SLIDE));
             Line("R", "jump", OnOff(Config.ALLOW_JUMP));
             Line("R", "inventory", OnOff(Config.ALLOW_INVENTORY));
+            Line("R", "lasers", OnOff(Config.LASERS));
             Line("R", "votekick", OnOff(Votes.KickEnabled));
             Line("R", "votemap", OnOff(Votes.MapEnabled));
             Line("R", "votemode", OnOff(Votes.ModeEnabled));

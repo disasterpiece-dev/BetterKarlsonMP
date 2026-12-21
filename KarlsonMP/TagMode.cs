@@ -93,6 +93,7 @@ namespace KarlsonMP
 
         public static void Reset()
         {
+            ViewArm.Tick(false);
             xrayIds.Clear();
             foreach (var r in xrayOn.Values) SetLayer(r, false);
             xrayOn.Clear();
@@ -204,6 +205,7 @@ namespace KarlsonMP
 
         public static void Update()
         {
+            ViewArm.Tick(Enabled && !(hudActive && hudRole == 'R' && hudTagged));
             if (xrayIds.Count > 0 || xrayOn.Count > 0) UpdateXRay(); // players can (re)appear after the list arrived
             if (!Enabled || PlayerMovement.Instance == null || !ClientHandle.PlayerList) return;
             if (Frozen)
@@ -219,6 +221,7 @@ namespace KarlsonMP
             if (Input.GetMouseButtonDown(0) && PlaytimeLogic.spectatingId == -1 && !Frozen && Time.time >= nextTagTime)
             {
                 nextTagTime = Time.time + 0.25f;
+                ViewArm.Swing();
                 int victim = AimedPlayer();
                 if (victim >= 0)
                 {
@@ -311,6 +314,83 @@ namespace KarlsonMP
                 if (__instance.crouching) __instance.StopCrouch();
             }
             catch { }
+        }
+    }
+
+    /// <summary>
+    /// Tag: your own arm in first person, sticking straight out where the gun would be (others see the same pose on your model).
+    /// Made of two blocks with the player model's material, parented to the camera. Jabs forward when you click.
+    /// </summary>
+    public static class ViewArm
+    {
+        static GameObject root;
+        static Transform arm;
+        static float swingStart = -10f;
+        const float SwingTime = 0.22f;
+        static readonly Vector3 restPos = new Vector3(0.34f, -0.36f, 0.22f);
+
+        public static void Swing() { swingStart = Time.time; }
+
+        public static void Tick(bool wanted)
+        {
+            bool show = wanted && PlayerMovement.Instance != null && ClientHandle.PlayerList && PlaytimeLogic.spectatingId == -1;
+            Camera cam = show ? Camera.main : null;
+            if (cam == null)
+            {
+                if (root != null) root.SetActive(false);
+                return;
+            }
+            if (root == null || root.transform.parent != cam.transform)
+            {
+                if (root != null) UnityEngine.Object.Destroy(root);
+                if (!Build(cam.transform)) return;
+            }
+            if (!root.activeSelf) root.SetActive(true);
+            // jab: out fast, back slower
+            float t = (Time.time - swingStart) / SwingTime;
+            float push = t >= 0f && t < 1f ? (t < 0.3f ? t / 0.3f : 1f - (t - 0.3f) / 0.7f) : 0f;
+            arm.localPosition = restPos + new Vector3(-0.06f, 0.04f, 0.22f) * push;
+        }
+
+        static bool Build(Transform cam)
+        {
+            try
+            {
+                Material mat = null;
+                var smr = MonoHooks.playerPrefab != null && MonoHooks.playerPrefab.transform.childCount > 1
+                    ? MonoHooks.playerPrefab.transform.GetChild(1).GetComponent<SkinnedMeshRenderer>() : null;
+                if (smr != null && smr.sharedMaterial != null) mat = new Material(smr.sharedMaterial);
+                root = new GameObject("KMP View Arm");
+                root.transform.SetParent(cam, false);
+                arm = new GameObject("Arm").transform;
+                arm.SetParent(root.transform, false);
+                arm.localPosition = restPos;
+                arm.localRotation = Quaternion.Euler(-3f, -7f, 0f); // straight ahead, angled a bit toward the crosshair
+                Block("Forearm", new Vector3(0f, 0f, 0.36f), new Vector3(0.13f, 0.13f, 0.72f), mat);
+                Block("Hand", new Vector3(0f, 0.005f, 0.81f), new Vector3(0.16f, 0.07f, 0.2f), mat);
+                return true;
+            }
+            catch (Exception e)
+            {
+                KMP_Console.Log("[Tag] couldn't make the view arm: " + e.Message);
+                if (root != null) UnityEngine.Object.Destroy(root);
+                root = null;
+                return false;
+            }
+        }
+
+        static void Block(string name, Vector3 pos, Vector3 size, Material mat)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>()); // never block shots, tags or the player
+            g.name = name;
+            g.transform.SetParent(arm, false);
+            g.transform.localPosition = pos;
+            g.transform.localScale = size;
+            var r = g.GetComponent<MeshRenderer>();
+            if (mat != null) r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
         }
     }
 }

@@ -57,7 +57,10 @@ namespace KarlsonMP
                 Magazine = MaxMagazine;
                 Kind = KindExplosive;
                 UsesGameProjectile = true;
+                var rw = gameWeapon.GetComponent<RangedWeapon>();
+                GameAccuracy = rw != null ? rw.accuracy : 0f;
             }
+            public readonly float GameAccuracy; // the game boomer's own spread, put back when lasers are off
             public readonly bool UsesGameProjectile = false;
             public GameObject WeaponObject;
             public readonly string SoundName;
@@ -107,6 +110,9 @@ namespace KarlsonMP
 
         public static Color selfBulletColor = Color.blue;
 
+        /// <summary>Laser guns (server gamerule Lasers): perfectly straight shots, no recoil. Shotguns (more than one pellet) stay normal.</summary>
+        public static bool LaserAim(Weapon w) => MovementRules.Lasers && w != null && w.BulletCount <= 1;
+
         public static void LoadAssets(AssetBundle bundle)
         {
             deagle = bundle.LoadAsset<GameObject>("assets/karlsonmp/models/deag.fbx");
@@ -129,8 +135,8 @@ namespace KarlsonMP
                 return ShootGameProjectile(w);
             if (w.Magazine > 0)
             {
-                // virtual shoot
-                Gun.Instance.Shoot();
+                // virtual shoot (the gun model's kick, lasers don't kick)
+                if (!LaserAim(w)) Gun.Instance.Shoot();
                 KMP_AudioManager.PlaySound(w.SoundName, 0.15f);
                 // atm i don't know more abt this.. will need to reverse this code a bit more
                 Vector3 vector = ___guntip.position - ___guntip.transform.right / 4f;
@@ -189,6 +195,9 @@ namespace KarlsonMP
             w.Magazine--;
             KMP_AudioManager.PlaySound(w.SoundName, 0.15f);
             ApplyMoveRecoil(w);
+            // lasers: the rocket flies exactly where you aim (its physics, explosion and push stay the same)
+            var rw = w.WeaponObject != null ? w.WeaponObject.GetComponent<RangedWeapon>() : null;
+            if (rw != null) rw.accuracy = LaserAim(w) ? 0f : w.GameAccuracy;
             rocketShooter = w;
             // reload kicks in after the game has spawned the rocket
             if (w.Magazine == 0)
@@ -287,7 +296,7 @@ namespace KarlsonMP
 
         private static void ApplyMoveRecoil(Weapon w)
         {
-            if (w.MoveRecoil <= 0f || !PlayerMoving()) return;
+            if (w.MoveRecoil <= 0f || !PlayerMoving() || LaserAim(w)) return;
             kickPitchLeft += w.MoveRecoil;
             kickYawLeft += UnityEngine.Random.Range(-0.4f, 0.4f) * w.MoveRecoil;
             kickPitchRate = kickPitchLeft / KickTime;
@@ -345,13 +354,15 @@ namespace KarlsonMP
         {
             ushort victim = 0;
             float damage = 0f;
-            PlayerMovement.Instance.GetRb().AddForce(weapons[CurrentWeapon].WeaponObject.transform.right * weapons[CurrentWeapon].BoostRecoil, ForceMode.Impulse);
+            bool laser = LaserAim(weapons[CurrentWeapon]);
+            if (!laser)
+                PlayerMovement.Instance.GetRb().AddForce(weapons[CurrentWeapon].WeaponObject.transform.right * weapons[CurrentWeapon].BoostRecoil, ForceMode.Impulse);
             // cast ray
             Vector3 gunTip = PlayerMovement.Instance.transform.Find("Head").position;
             // Player Collider, Ground, Object, Player Capsule Collider
             LayerMask hittable = (1 << 12) | (1 << 9) | (1 << 10) | (1 << 8);
             PlayerMovement.Instance.gameObject.layer = 13; // change layer to not hit our capsule
-            float spread = weapons[CurrentWeapon].Spread;
+            float spread = laser ? 0f : weapons[CurrentWeapon].Spread;
             if (aimBlend >= 0.99f) spread *= weapons[CurrentWeapon].AimSpreadMul; // fully aimed in = tighter spread
             Vector3 vSpread = new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-spread, spread));
             if (Physics.Raycast(Camera.main.transform.position, Camera.main.transform.forward + vSpread, out RaycastHit hitInfo, 200f, hittable))
@@ -390,7 +401,7 @@ namespace KarlsonMP
             Vector3 head = PlayerMovement.Instance.transform.Find("Head").position;
             LayerMask hittable = (1 << 12) | (1 << 9) | (1 << 10) | (1 << 8);
             PlayerMovement.Instance.gameObject.layer = 13;
-            float spread = w.Spread;
+            float spread = LaserAim(w) ? 0f : w.Spread;
             if (aimBlend >= 0.99f) spread *= w.AimSpreadMul;
             Vector3 vSpread = new Vector3(UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-spread, spread), UnityEngine.Random.Range(-spread, spread));
             bool hit = Physics.Raycast(Camera.main.transform.position, Camera.main.transform.forward + vSpread, out RaycastHit hitInfo, 200f, hittable);

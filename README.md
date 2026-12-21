@@ -23,12 +23,13 @@ A modified version of [KarlsonMP reborn](https://github.com/karlsonmodding/Karls
 - **Player color** in FFA and Race: pick one in Settings → Player (or `playercolor #ff00aa` in the console). Everyone else sees it, saved between launches
 - **All 11 original Karlson levels** playable in multiplayer (Tutorial, Sandbox 0 to 2, Escape 0 to 3, Sky 0 to 2)
 - **New look:** server picker, pause menu, settings, inventory, hotbar, health/ammo, scoreboard, kill feed and the Tag HUD all share one dark Karlson-style theme (orange accent) and scale up on 1440p/4K screens
-- **Tag gamemode:** everyone readies up, random players become taggers, everyone spawns at the map's spawn, taggers have to click runners from up close. Nobody holds a gun, just one arm stuck out, and runners can **slap** each other away. See [Tag](#tag-gamemode)
+- **Tag gamemode:** everyone readies up, random players become taggers, everyone spawns at the map's spawn, taggers have to click runners from up close. Nobody holds a gun, just one arm stuck out (you see your own arm too), and runners can **slap** each other away. See [Tag](#tag-gamemode)
 
 **Server**
 - Settings to **disable sliding** and **disable jumping**, live or in the config
 - **Kick**, **ban** (name + IP, saved to disk) and **chat timeout** (timed mute), from the server console or in-game as an admin
 - **Votes:** players can vote someone off (`!votekick`), and vote for a **map** or **gamemode** from a menu with map pictures (`M`), so a server with no admin online still works. Admins can turn each kind off. See [Votes](#votes)
+- **Laser guns** (on by default, admins can turn it off): no spread, no recoil, perfect aim. Shotguns stay shotguns
 - **Weapons and loadouts:** admins can give and take weapons, save loadouts and make one the default, so everyone (people who join later too) only gets those guns. The inventory menu can be turned off. See [Weapons and loadouts](#weapons-and-loadouts)
 - **Admin panel (`F3`):** everything an admin can do, in one menu with switches and buttons: players (kick, ban, mute, op, give/take guns), rules, votes, weapons and loadouts, map and gamemode, the gamemode's own settings (Tag reach, timer, slaps...) and bans. See [Admin panel](#admin-panel)
 - **Admin commands in the console** (`` ` ``): type `kick bob` in the console instead of `!kick bob` in chat, the reply shows up in the console. `clearchat` wipes everyone's chat
@@ -200,6 +201,9 @@ allow_jump=true
 #players can open the U menu to change their hotbar (true/false), live with the 'inventory' command
 allow_inventory=true
 
+#laser guns (true/false): no spread and no recoil, shotguns stay normal. Live with the 'lasers' command
+lasers=true
+
 #player votes (true/false), live with 'votes <kick|map|mode|all> <on|off>'
 votekick=true
 votemap=true
@@ -239,6 +243,7 @@ Type these into the server window **without** the `!`. As an admin in game, type
 | `jump on\|off` | Allow/disallow jumping |
 | `players` | List online players with ID and IP |
 | `inventory on\|off` | Let players open the `U` menu (off: everyone keeps the hotbar the server gives them) |
+| `lasers on\|off` | Laser guns: no spread and no recoil, every shot goes exactly where the crosshair is. Shotguns stay normal, the boomer keeps its rocket physics. On by default |
 | `clearchat` | Wipe the chat for everyone |
 | `announce <message>` | A big message in everyone's chat |
 
@@ -320,7 +325,7 @@ Set `gamemode=Tag` in `config` (or `gamemode Tag` in the console, `!gamemode Tag
 4. **Playing:** taggers left click a runner they're aiming at, within 3.5 m (`tagreach`), to tag them. You don't need pixel perfect aim, and `taghitbox` makes runners easier to hit. Tagged runners become spectators. The time left is shown at the top center, with your role (**TAGGER** / **RUNNER**) under it the whole round. Nametags and player models are red for taggers and blue for runners. Taggers see runners through walls as a blue see-through silhouette (only the parts that are hidden behind something get it; turn it off with `tagxray off`).
 5. **End:** taggers win if they tag every runner before the time runs out. Runners win if at least one of them is still free when it does (or if all taggers leave). After 6 seconds everyone goes back to the lobby and has to ready up again.
 
-People who join mid-round spectate until the next one. Falling off the map puts you back at the spawn. Nobody has guns in Tag: other players just have one arm stuck straight out in front of them.
+People who join mid-round spectate until the next one. Falling off the map puts you back at the spawn. Nobody has guns in Tag: everyone has one arm stuck straight out in front of them, and you see your own arm in first person (it jabs forward when you click).
 
 **Slapping:** runners can left click another runner within the reach to slap them. Only the one who gets slapped moves: they get knocked away from you (and a bit up), like a weaker shotgun blast. In the lobby and between rounds anyone can slap anyone. One slap every 0.8 seconds, and the kill feed says who slapped who. A tagger's click is always a tag, never a slap.
 
