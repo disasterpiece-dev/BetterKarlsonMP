@@ -468,7 +468,10 @@ bash installer/deploy.sh
 ```
 It puts `KarlsonMP.dll`, `Preloader.dll`, `RiptideNetworking.dll` and `karlsonmp.bundle` on the `deploy` branch with a `hashmap` of their SHA-256 hashes, shows you what's going out and asks before pushing. Players get it the next time they click KarlsonMP. If nothing changed, it pushes nothing.
 
-**Test builds first (beta channel):** add `--beta` (Linux) or `-Beta` (Windows) and it goes to the `deploy-beta` branch instead. Only players who typed `updatechannel beta` get it. When it works, run it again without the flag to give it to everyone.
+**Test builds first (beta channel):** add `--beta` (Linux) or `-Beta` (Windows) and it goes to the `deploy-beta` branch instead. Only players who typed `updatechannel beta` get it. When it works, give that exact build to everyone with `--promote` (`-Promote` on Windows). It copies `deploy-beta` to `deploy` byte for byte, so nobody gets anything you didn't test:
+```bash
+bash installer/deploy.sh --promote
+```
 ```bash
 bash installer/deploy.sh --beta
 ```

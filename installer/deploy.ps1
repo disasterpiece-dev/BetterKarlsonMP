@@ -4,8 +4,10 @@
 #   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1         (asks before pushing)
 #   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1 -Yes    (doesn't ask)
 #   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1 -Beta   (pushes to "deploy-beta": only players on the beta channel get it)
-param([switch]$Yes, [switch]$Beta)
+#   powershell -ExecutionPolicy Bypass -File installer\deploy.ps1 -Promote (copies deploy-beta to deploy byte for byte: everyone gets the build you tested)
+param([switch]$Yes, [switch]$Beta, [switch]$Promote)
 $ErrorActionPreference = "Stop"
+if ($Promote -and $Beta) { Write-Host "error: -Promote copies deploy-beta to deploy, it can't go with -Beta" -ForegroundColor Red; exit 1 }
 $Branch = if ($Beta) { "deploy-beta" } else { "deploy" }
 
 $Files = @("KarlsonMP.dll", "Preloader.dll", "RiptideNetworking.dll", "karlsonmp.bundle")
@@ -17,7 +19,13 @@ function RunGit { & git @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -jo
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail "git isn't installed (https://git-scm.com)" }
 & git -C $Root rev-parse --git-dir *> $null; if ($LASTEXITCODE -ne 0) { Fail "$Root isn't a git repo" }
 & git -C $Root remote get-url origin *> $null; if ($LASTEXITCODE -ne 0) { Fail "this repo has no 'origin' remote (the GitHub repo to push to)" }
-foreach ($f in $Files) { if (-not (Test-Path -LiteralPath (Join-Path $Build $f))) { Fail "$Build\$f is missing. Build the client first (README, section 3.1)." } }
+if ($Promote) {
+    & git -C $Root ls-remote --exit-code --heads origin deploy-beta *> $null
+    if ($LASTEXITCODE -ne 0) { Fail "there's no deploy-beta branch to promote (deploy with -Beta first)" }
+    RunGit -C $Root fetch -q origin "+refs/heads/deploy-beta:refs/kmp/promote-beta"
+} else {
+    foreach ($f in $Files) { if (-not (Test-Path -LiteralPath (Join-Path $Build $f))) { Fail "$Build\$f is missing. Build the client first (README, section 3.1)." } }
+}
 
 $Work = Join-Path ([IO.Path]::GetTempPath()) ("kmp-deploy-" + [guid]::NewGuid().ToString("N"))
 try {
@@ -38,12 +46,25 @@ try {
     if (Test-Path $filesDir) { Remove-Item -Recurse -Force $filesDir }
     New-Item -ItemType Directory -Path $filesDir | Out-Null
     $lines = @()
-    foreach ($f in $Files) {
-        Copy-Item -LiteralPath (Join-Path $Build $f) -Destination (Join-Path $filesDir $f) -Force
-        $h = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $filesDir $f)).Hash.ToLowerInvariant()
-        $lines += "${f}:$h"
+    if ($Promote) {
+        Write-Host "Copying the beta build..."
+        RunGit -C $Work checkout -q refs/kmp/promote-beta -- files hashmap
+        & git -C $Root update-ref -d refs/kmp/promote-beta *> $null
+        foreach ($l in [IO.File]::ReadAllLines((Join-Path $Work "hashmap"))) {
+            if ($l.Trim().Length -eq 0) { continue }
+            $f, $h = $l.Split(':', 2)
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $filesDir $f)).Hash.ToLowerInvariant()
+            if ($actual -ne $h.Trim()) { Fail "files/$f on deploy-beta doesn't match its hash, not promoting" }
+            $lines += $l
+        }
+    } else {
+        foreach ($f in $Files) {
+            Copy-Item -LiteralPath (Join-Path $Build $f) -Destination (Join-Path $filesDir $f) -Force
+            $h = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $filesDir $f)).Hash.ToLowerInvariant()
+            $lines += "${f}:$h"
+        }
+        [IO.File]::WriteAllText((Join-Path $Work "hashmap"), (($lines -join "`n") + "`n"))
     }
-    [IO.File]::WriteAllText((Join-Path $Work "hashmap"), (($lines -join "`n") + "`n"))
     [IO.File]::WriteAllText((Join-Path $Work "README.md"), "# $Branch branch`n`nMade by ``installer/deploy.sh`` / ``installer/deploy.ps1``, don't edit by hand.`nThe KarlsonMP Preloader downloads ``hashmap`` (one ``file:sha256`` per line) and the changed files from ``files/`` when the game starts.`n")
 
     RunGit -C $Work add -A

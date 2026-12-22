@@ -6,18 +6,23 @@
 #   bash installer/deploy.sh --yes         (doesn't ask)
 #   bash installer/deploy.sh --beta        (pushes to "deploy-beta" instead: only players with
 #                                           update-channel.txt = beta, or "updatechannel beta" in the console, get it)
+#   bash installer/deploy.sh --promote     (copies what's on deploy-beta to deploy, byte for byte: everyone gets
+#                                           exactly the build you tested on beta, no build needed)
 set -euo pipefail
 
 FILES=(KarlsonMP.dll Preloader.dll RiptideNetworking.dll karlsonmp.bundle)
 YES=0
 BRANCH=deploy
+PROMOTE=0
 for a in "$@"; do
     case "$a" in
         --yes|-y) YES=1;;
         --beta) BRANCH=deploy-beta;;
-        *) echo "unknown option: $a (use --yes and/or --beta)" >&2; exit 1;;
+        --promote) PROMOTE=1;;
+        *) echo "unknown option: $a (use --yes, --beta or --promote)" >&2; exit 1;;
     esac
 done
+[ "$PROMOTE" = 1 ] && [ "$BRANCH" = deploy-beta ] && { echo "--promote copies deploy-beta to deploy, it can't go with --beta" >&2; exit 1; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="$ROOT/build/KMP"
@@ -26,7 +31,12 @@ die() { echo "error: $*" >&2; exit 1; }
 command -v git >/dev/null || die "git isn't installed"
 git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 || die "$ROOT isn't a git repo"
 git -C "$ROOT" remote get-url origin >/dev/null 2>&1 || die "this repo has no 'origin' remote (the GitHub repo to push to)"
-for f in "${FILES[@]}"; do [ -f "$BUILD/$f" ] || die "$BUILD/$f is missing. Build the client first (README, section 3.1)."; done
+if [ "$PROMOTE" = 1 ]; then
+    git -C "$ROOT" ls-remote --exit-code --heads origin deploy-beta >/dev/null 2>&1 || die "there's no deploy-beta branch to promote (deploy with --beta first)"
+    git -C "$ROOT" fetch -q origin +refs/heads/deploy-beta:refs/kmp/promote-beta
+else
+    for f in "${FILES[@]}"; do [ -f "$BUILD/$f" ] || die "$BUILD/$f is missing. Build the client first (README, section 3.1)."; done
+fi
 if command -v sha256sum >/dev/null; then sha() { sha256sum "$1" | cut -d' ' -f1; }
 else sha() { shasum -a 256 "$1" | cut -d' ' -f1; }; fi
 
@@ -47,11 +57,22 @@ else
 fi
 
 rm -rf "$WORK/files"; mkdir -p "$WORK/files"
-: > "$WORK/hashmap"
-for f in "${FILES[@]}"; do
-    cp "$BUILD/$f" "$WORK/files/$f"
-    echo "$f:$(sha "$WORK/files/$f")" >> "$WORK/hashmap"
-done
+if [ "$PROMOTE" = 1 ]; then
+    echo "Copying the beta build ($(git -C "$ROOT" log -1 --format='%s' refs/kmp/promote-beta))..."
+    git -C "$WORK" checkout -q refs/kmp/promote-beta -- files hashmap
+    git -C "$ROOT" update-ref -d refs/kmp/promote-beta
+    # check the copy against its hashmap, so a broken beta branch never reaches everyone
+    while IFS=: read -r f h; do
+        [ -n "$f" ] || continue
+        [ "$(sha "$WORK/files/$f")" = "$h" ] || die "files/$f on deploy-beta doesn't match its hash, not promoting"
+    done < "$WORK/hashmap"
+else
+    : > "$WORK/hashmap"
+    for f in "${FILES[@]}"; do
+        cp "$BUILD/$f" "$WORK/files/$f"
+        echo "$f:$(sha "$WORK/files/$f")" >> "$WORK/hashmap"
+    done
+fi
 cat > "$WORK/README.md" <<TXT
 # $BRANCH branch
 
